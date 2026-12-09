@@ -41,8 +41,10 @@ export interface DataAdapter {
   getStudentBootstrap(token: string): Promise<StudentBootstrap>
 
   // ── 관리자 (관리자 토큰만) ──
-  /** GET /api/bootstrap (관리자) — 전체 */
+  /** GET /api/bootstrap (관리자) — 전체 (운영에서는 비밀번호 해시 제외) */
   getAdminData(token: string): Promise<Database>
+  /** GET /api/export — 백업용 전체 데이터 (비밀번호 해시 포함) */
+  exportData(token: string): Promise<Database>
   /** POST /api/sessions/bulk */
   createSessions(token: string, draft: SessionDraft): Promise<Session[]>
   /** PATCH /api/sessions/:id?scope= */

@@ -380,7 +380,7 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 |---|---|---|---|
 | POST | `/api/login` | 공개 | `{loginId, password}` → `{token, role, profile}` |
 | GET | `/api/me` | 모두 | 내 정보(학생: 필터된 학생 정보 + 집계) |
-| GET | `/api/bootstrap` | 모두 | 첫 화면용 묶음: 설정, (학생) 내 일정·기록·곡 / (관리자) 전체 |
+| GET | `/api/bootstrap` | 모두 | 첫 화면용 묶음: 설정, (학생) 내 일정·기록·곡 / (관리자) 전체 — 관리자 응답에도 학생 비밀번호 해시(`pin`)는 빼고 보낸다 |
 | GET | `/api/sessions?from=&to=` | 모두 | 기간 일정 (학생은 본인 것만) |
 | POST | `/api/sessions/bulk` | 관리자 | 반복·다중 대상 일괄 생성 (미리보기 결과를 그대로 전송) |
 | PATCH | `/api/sessions/:id?scope=one\|following\|series` | 관리자 | 수정 범위 |
@@ -393,18 +393,23 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 | GET/POST/PATCH/DELETE | `/api/logs[/:id]` | 관리자 (GET은 본인) | |
 | GET/POST/DELETE | `/api/credits[/:id]` | 관리자 (GET은 본인) | |
 | GET/POST/PATCH/DELETE | `/api/songs[/:id]` | 관리자 (GET은 대상만) | |
-| GET/PATCH | `/api/settings` | GET 모두 / PATCH 관리자 | |
-| GET | `/api/export` | 관리자 | 전체 JSON 백업 |
+| GET/PATCH | `/api/settings` | GET 공개(로그인 화면의 앱 이름용, 민감 정보 없음) / PATCH 관리자 | |
+| GET | `/api/export` | 관리자 | 전체 JSON 백업 (비밀번호 해시 포함 — 복원용) |
 
-### 7.1 GitHub 쓰기 방식
-- 파일 읽기 → 수정 → `PUT /repos/{owner}/ukulele-data/contents/data/{file}.json` (sha 포함)
-- **409/422(sha 불일치)** 시 최신본 재조회 후 변경 재적용, 최대 3회 재시도 (선생님이 폰·PC 동시 사용 대비)
-- 커밋 메시지 규칙: `[app] 수업 처리: 김하은 12/15 완료`, `[app] 일정 12건 추가: 토요 합주반` — 이력 검색용
-- 여러 파일을 동시에 바꾸는 작업(수업 처리 = sessions + lessonLogs)은 Git Data API(트리+커밋)로 **한 커밋**에 묶는다.
-- 읽기 캐시: Worker 메모리/Cache API 30초, 쓰기 직후 무효화.
+### 7.1 GitHub 읽기/쓰기 방식 (구현: `worker/src/github.ts`)
+- 읽기: 브랜치 최신 커밋 sha 를 먼저 조회하고, 그 커밋 기준으로 `data/*.json` 7개를 읽는다(파일 간 시점이 섞이지 않음). 읽은 뒤 `migrate()` 로 현재 schemaVersion 에 맞춘다.
+- 쓰기: **모든 변경을 Git Data API(트리 → 커밋 → ref 업데이트)로 1변경 = 1커밋**, 바뀐 파일만 트리에 넣는다. 수업 처리처럼 여러 파일이 바뀌어도 한 커밋.
+- 충돌: ref 업데이트는 fast-forward 만 허용(`force: false`). 그사이 다른 커밋이 생기면 **409/422** → 최신본을 다시 읽어 같은 변경을 다시 적용, 최대 3회. 3회 모두 실패하면 409 `CONFLICT` "다른 곳에서 동시에 저장하고 있어요" (선생님이 폰·PC 동시 사용 대비)
+- 커밋 메시지 규칙: `[app] 수업 처리: 김하은 12/15 수업 완료`, `[app] 일정 12건 추가: 토요 합주반` — 이력 검색용
+- 읽기 캐시: Worker 메모리 30초. 내가 쓴 직후에는 새 커밋 내용으로 바로 갱신, 충돌 시 버림.
+- 목록 조회용 GET 엔드포인트(`/api/sessions?from=&to=`, `GET /api/students` 등)는 1단계에서는 `/api/bootstrap` 하나로 대신한다.
 
 ### 7.2 Worker 환경 변수(Secret)
 `GITHUB_TOKEN`(fine-grained PAT, `ukulele-data` 저장소 Contents 읽기/쓰기만), `DATA_REPO`, `ADMIN_ID`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`, `ALLOWED_ORIGIN`(Pages 주소, CORS)
+- 비밀값(`GITHUB_TOKEN`, `ADMIN_ID`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`)은 `wrangler secret put` 으로만. `DATA_REPO`·`DATA_BRANCH`·`ALLOWED_ORIGIN` 은 `worker/wrangler.toml` 의 `[vars]`
+- `ADMIN_PASSWORD_HASH` 형식: `pbkdf2-sha256:100000:<salt base64>:<hash base64>` — `npm run hash-password` 로 만든다 (구분자 `:`, `$` 는 .env·PowerShell 에서 변수로 해석돼 쓰지 않음)
+- KV 바인딩 `LOGIN_LIMIT`: 로그인 실패 카운터 (아이디 `fail:<id>`, IP `ipfail:<ip>`)
+- 로컬 확인 전용: `GITHUB_API`(가짜 GitHub 서버 주소). 운영에서는 설정하지 않는다(기본 https://api.github.com)
 
 ---
 

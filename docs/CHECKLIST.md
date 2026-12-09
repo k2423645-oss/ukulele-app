@@ -34,7 +34,13 @@
 - [x] PC(≥1024px) 2단 레이아웃 — 관리자만 (학생 목록 | 상세, 일정 달력 | 날짜별 일정, 홈·설정 2칸, 시트는 가운데 창). 학생 화면은 480px 유지
 
 ## 5. Worker
-- [ ] 인증(JWT) · 로그인 제한(KV) · 권한 필터 · GitHub 읽기/쓰기 · sha 충돌 처리
+- [x] 인증(JWT HS256, 학생 30일·관리자 12시간) · 관리자 비밀번호 해시(`npm run hash-password`)
+- [x] 로그인 제한(KV): 아이디 5회 → 15분, IP 1시간 30회 → 1시간, 없는 아이디도 같은 응답
+- [x] 권한: 쓰기 API 관리자만(학생 403), 학생 응답은 `buildStudentBootstrap` 필터, 관리자 응답도 비밀번호 해시 제외
+- [x] GitHub 읽기/쓰기(Git Data API, 1변경 = 1커밋, 바뀐 파일만) · ref 충돌 시 최대 3회 재시도 · 30초 캐시
+- [x] 프론트 어댑터 선택(빌드 모드) — 운영 빌드에 목업·seed·프로토타입 계정 미포함 (빌드 결과 검사)
+- [x] 로컬 확인: 가짜 GitHub + `wrangler dev` E2E (완료 기준 1·2·3, 충돌 재시도, CORS)
+- [ ] 실제 Cloudflare·GitHub 에 배포해서 확인 (README "운영 배포 전에 준비할 것" 필요) — CPU 10ms 제한 확인 포함
 
 ## 6. 배포
 - [ ] GitHub Actions → Pages, `wrangler deploy`, README 운영 가이드

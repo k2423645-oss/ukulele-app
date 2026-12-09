@@ -159,6 +159,11 @@ export class MockAdapter implements DataAdapter {
     return structuredClone(db)
   }
 
+  async exportData(token: string): Promise<Database> {
+    requireAdmin(token)
+    return structuredClone(db)
+  }
+
   async createSessions(token: string, draft: Parameters<typeof ops.createSessions>[1]) {
     let created: ReturnType<typeof ops.createSessions>['created'] = []
     await write(token, (d) => {
@@ -276,3 +281,5 @@ export class MockAdapter implements DataAdapter {
     await write(token, () => seedDatabase())
   }
 }
+
+export const createAdapter = (): DataAdapter => new MockAdapter()

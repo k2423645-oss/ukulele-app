@@ -12,7 +12,7 @@ export default defineConfig({
     timezoneId: 'Asia/Seoul',
   },
   webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    command: `npm run build:mock && npx vite preview --mode mock --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,

@@ -1,0 +1,15 @@
+# 로컬 확인용 (wrangler dev). 이 파일을 worker/.dev.vars 로 복사해서 쓰세요.
+# worker/.dev.vars 는 .gitignore 로 커밋되지 않아요. 진짜 토큰·운영 비밀번호는 넣지 마세요.
+
+# 가짜 GitHub 서버 (npm run worker:fake-github) — 진짜 GitHub 를 쓰려면 이 줄을 지우고 진짜 토큰을 넣기
+GITHUB_API="http://127.0.0.1:8788"
+GITHUB_TOKEN="fake-dev-token"
+DATA_REPO="dev/ukulele-data"
+DATA_BRANCH="main"
+
+ADMIN_ID="admin"
+# npm run hash-password 로 만든 값 (로컬용 비밀번호로)
+ADMIN_PASSWORD_HASH="pbkdf2-sha256:100000:...:..."
+# 32자 이상 아무 문자열 (로컬용)
+JWT_SECRET="local-dev-only-secret-change-me-0123456789"
+ALLOWED_ORIGIN="http://localhost:5173,http://127.0.0.1:5173,http://localhost:5198"

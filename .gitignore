@@ -18,3 +18,7 @@ data/
 test-results/
 playwright-report/
 dev-dist/
+
+# 목업 빌드 결과물
+dist-mock/
+dist-dev/

@@ -72,8 +72,10 @@ export default function AdminSettings() {
   const setRule = (st: LogStatus, on: boolean) =>
     run((t) => api.updateSettings(t, { deductRules: { ...rules, [st]: on } }), `${LOG_STATUS_LABEL[st]}: ${on ? '차감' : '차감 안 함'}으로 바꿨어요`)
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' })
+  const exportJson = async () => {
+    const r = await run((t) => api.exportData(t), '백업 파일을 만들었어요')
+    if (!r.ok) return
+    const blob = new Blob([JSON.stringify(r.value, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `ukulele-backup-${new Date().toISOString().slice(0, 10)}.json`
