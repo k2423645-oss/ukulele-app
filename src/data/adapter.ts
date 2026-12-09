@@ -1,4 +1,6 @@
-import type { Profile, Role, Settings, StudentBootstrap } from '../domain/types'
+import type { AttendanceEntry, BatchOp, LogInput, SessionPatch, SongInput, StudentInput } from '../domain/ops'
+import type { Scope, SessionDraft } from '../domain/recurrence'
+import type { Credit, Database, Profile, Role, Session, Settings, Student, StudentBootstrap } from '../domain/types'
 
 /** 로그인 세션 (운영에서는 JWT, 목업에서는 가짜 토큰) */
 export interface AuthSession {
@@ -20,10 +22,13 @@ export class LoginError extends Error {
   }
 }
 
+/** 401 — 로그인 화면으로 보내야 하는 오류 */
+export class AuthError extends Error {}
+
 /**
- * 데이터 접근 인터페이스 (SPEC 2.3).
- * 구현체: MockAdapter(로컬, seed/*.json) · WorkerAdapter(운영, 다음 단계)
- * 화면은 이 인터페이스만 사용한다. 기능이 늘 때마다 메서드를 추가한다.
+ * 데이터 접근 인터페이스 (SPEC 2.3). 메서드 = SPEC 7장 API 1개.
+ * 구현체: MockAdapter(로컬, seed + localStorage) · WorkerAdapter(운영, 다음 단계)
+ * 검증 실패는 OpError(한국어 메시지)로 던진다.
  */
 export interface DataAdapter {
   /** POST /api/login */
@@ -32,9 +37,44 @@ export interface DataAdapter {
   me(token: string): Promise<Profile | null>
   /** GET /api/settings */
   getSettings(): Promise<Settings>
-  /** GET /api/bootstrap (학생 토큰) — 본인 데이터만. 토큰이 유효하지 않으면 AuthError */
+  /** GET /api/bootstrap (학생 토큰) — 본인 데이터만 */
   getStudentBootstrap(token: string): Promise<StudentBootstrap>
-}
 
-/** 401 — 로그인 화면으로 보내야 하는 오류 */
-export class AuthError extends Error {}
+  // ── 관리자 (관리자 토큰만) ──
+  /** GET /api/bootstrap (관리자) — 전체 */
+  getAdminData(token: string): Promise<Database>
+  /** POST /api/sessions/bulk */
+  createSessions(token: string, draft: SessionDraft): Promise<Session[]>
+  /** PATCH /api/sessions/:id?scope= */
+  updateSession(token: string, id: string, scope: Scope, patch: SessionPatch): Promise<void>
+  /** DELETE /api/sessions/:id?scope= */
+  deleteSession(token: string, id: string, scope: Scope): Promise<void>
+  /** POST /api/sessions/batch */
+  batchSessions(token: string, ids: string[], op: BatchOp): Promise<void>
+  /** POST /api/sessions/:id/attendance (entries 가 비어 있으면 처리 취소) */
+  saveAttendance(token: string, sessionId: string, entries: AttendanceEntry[]): Promise<void>
+  /** POST /api/students — 비밀번호는 연락처 뒤 4자리(없으면 임의 4자리), 원문은 이때 한 번만 돌려준다 */
+  createStudent(token: string, input: StudentInput): Promise<{ student: Student; pin: string }>
+  /** PATCH /api/students/:id */
+  updateStudent(token: string, id: string, input: StudentInput): Promise<void>
+  /** DELETE /api/students/:id */
+  deleteStudent(token: string, id: string): Promise<void>
+  /** POST /api/students/:id/reset-pin */
+  resetPin(token: string, id: string, mode: 'phone' | 'random'): Promise<{ pin: string }>
+  /** POST /api/credits */
+  addCredit(token: string, input: Omit<Credit, 'id'>): Promise<void>
+  /** DELETE /api/credits/:id */
+  deleteCredit(token: string, id: string): Promise<void>
+  /** POST·PATCH /api/logs[/:id] */
+  saveLog(token: string, id: string | null, input: LogInput): Promise<void>
+  /** DELETE /api/logs/:id */
+  deleteLog(token: string, id: string): Promise<void>
+  /** POST·PATCH /api/songs[/:id] */
+  saveSong(token: string, id: string | null, input: SongInput): Promise<string>
+  /** DELETE /api/songs/:id */
+  deleteSong(token: string, id: string): Promise<void>
+  /** PATCH /api/settings */
+  updateSettings(token: string, patch: Partial<Settings>): Promise<void>
+  /** 목업 전용: 샘플 데이터로 초기화 (운영에는 없음) */
+  resetSampleData?(token: string): Promise<void>
+}

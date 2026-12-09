@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { PlusIcon } from './icons'
 
 export interface TabItem {
   to: string
@@ -14,7 +13,7 @@ export interface TabItem {
  * 공통 화면 틀: 상단 헤더(로고+앱 이름) · 본문 · 하단 탭바.
  * 모바일 375px 기준, 최대 480px 중앙 정렬 (SPEC 5.0).
  */
-export function AppShell({ appName, tabs, showFab = false }: { appName: string; tabs: TabItem[]; showFab?: boolean }) {
+export function AppShell({ appName, tabs }: { appName: string; tabs: TabItem[] }) {
   const { logout } = useAuth()
   return (
     <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col bg-bg">
@@ -31,16 +30,6 @@ export function AppShell({ appName, tabs, showFab = false }: { appName: string; 
       <main className="flex-1 px-5 pb-28 pt-2">
         <Outlet />
       </main>
-
-      {showFab && (
-        <button
-          type="button"
-          aria-label="추가"
-          className="fixed bottom-24 right-[max(20px,calc(50vw-220px))] flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 active:scale-95"
-        >
-          <PlusIcon />
-        </button>
-      )}
 
       <nav
         className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-[480px] border-t border-black/5 bg-card pb-[env(safe-area-inset-bottom)]"

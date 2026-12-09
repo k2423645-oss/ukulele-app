@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest'
+import { seedDatabase } from '../data/seed'
+import { computeCounts } from './counts'
+import { OpError } from './errors'
+import {
+  addCredit,
+  applyAttendance,
+  batchSessions,
+  createSessions,
+  createStudent,
+  deleteLog,
+  deleteSessions,
+  deleteStudent,
+  pinFromPhones,
+  resetAttendance,
+  saveLog,
+  saveSong,
+  updateSessions,
+  updateSettings,
+  type SongInput,
+  type StudentInput,
+} from './ops'
+import type { SessionDraft } from './recurrence'
+import type { Database } from './types'
+
+const NOW = '2026-12-09T10:00:00+09:00'
+const base = () => seedDatabase()
+const draft = (over: Partial<SessionDraft> = {}): SessionDraft => ({
+  mode: 'individual',
+  studentIds: ['s_002'],
+  groupId: null,
+  date: '2026-12-15',
+  start: '16:00',
+  durationMin: 50,
+  location: '',
+  memo: '',
+  repeat: { kind: 'weekly', weekdays: [2, 4], end: { type: 'until', date: '2027-02-25' } },
+  ...over,
+})
+const counts = (db: Database, id: string) =>
+  computeCounts(db.students.find((s) => s.id === id)!, db.lessonLogs, db.credits, db.settings.deductRules)
+
+describe('일정 생성', () => {
+  it('완료 기준 4: 미리보기 건수 = 생성 건수 (22건), 새 id·series id 는 이어서', () => {
+    const db0 = base()
+    const { db, created } = createSessions(db0, draft())
+    expect(created).toHaveLength(22)
+    expect(db.sessions).toHaveLength(db0.sessions.length + 22)
+    expect(created[0].id).toBe('ses_00015')
+    expect(new Set(created.map((s) => s.seriesId))).toEqual(new Set(['series_003']))
+    expect(db0.sessions).toHaveLength(base().sessions.length) // 원본 불변
+  })
+  it('대상이 없으면 거부', () => {
+    expect(() => createSessions(base(), draft({ studentIds: [] }))).toThrow(OpError)
+  })
+})
+
+describe('수정·삭제 범위 (완료 기준 5)', () => {
+  const setup = () => createSessions(base(), draft({ repeat: { kind: 'weekly', weekdays: [2], end: { type: 'count', count: 5 } } }))
+
+  it('"이 일정만" 시간 변경 → 나머지 불변', () => {
+    const { db, created } = setup()
+    const after = updateSessions(db, created[2].id, 'one', { start: '17:00' })
+    const mine = after.sessions.filter((s) => s.seriesId === created[0].seriesId)
+    expect(mine.map((s) => s.start)).toEqual(['16:00', '16:00', '17:00', '16:00', '16:00'])
+  })
+  it('"이후 전체" 삭제 → 그 날짜 이후만 삭제', () => {
+    const { db, created } = setup()
+    const after = deleteSessions(db, created[2].id, 'following')
+    expect(after.sessions.filter((s) => s.seriesId === created[0].seriesId).map((s) => s.date)).toEqual(['2026-12-15', '2026-12-22'])
+    expect(after.sessions.length).toBe(db.sessions.length - 3)
+  })
+  it('"반복 전체" 장소 변경', () => {
+    const { db, created } = setup()
+    const after = updateSessions(db, created[3].id, 'series', { location: '연습실 B' })
+    expect(after.sessions.filter((s) => s.seriesId === created[0].seriesId).every((s) => s.location === '연습실 B')).toBe(true)
+  })
+  it('날짜 변경은 "이 일정만"으로만', () => {
+    const { db, created } = setup()
+    expect(() => updateSessions(db, created[0].id, 'following', { date: '2026-12-16' })).toThrow('이 일정만')
+  })
+  it('처리한 일정을 삭제해도 수업 기록은 남고 연결만 끊김', () => {
+    const db = deleteSessions(base(), 'ses_00013', 'one')
+    const log = db.lessonLogs.find((l) => l.id === 'log_00007')!
+    expect(log.sessionId).toBeNull()
+    expect(counts(db, 's_001')).toEqual(counts(base(), 's_001'))
+  })
+})
+
+describe('일괄 선택', () => {
+  it('날짜 이동(+n일) · 시간 변경 · 삭제', () => {
+    const db0 = base()
+    const moved = batchSessions(db0, ['ses_00001', 'ses_00002'], { op: 'move', days: 1 })
+    expect(moved.sessions.find((s) => s.id === 'ses_00001')!.date).toBe('2026-12-16')
+    expect(moved.sessions.find((s) => s.id === 'ses_00003')!.date).toBe('2026-12-29')
+    const retimed = batchSessions(db0, ['ses_00001'], { op: 'retime', start: '18:30' })
+    expect(retimed.sessions.find((s) => s.id === 'ses_00001')!.start).toBe('18:30')
+    const deleted = batchSessions(db0, ['ses_00001', 'ses_00009'], { op: 'delete' })
+    expect(deleted.sessions).toHaveLength(db0.sessions.length - 2)
+  })
+  it('지난 수업을 옮기면 연결된 기록 날짜도 같이', () => {
+    const moved = batchSessions(base(), ['ses_00013'], { op: 'move', days: -1 })
+    expect(moved.lessonLogs.find((l) => l.id === 'log_00007')!.date).toBe('2026-12-07')
+  })
+})
+
+describe('수업 처리', () => {
+  // 3명 단체반 수업 만들기
+  const groupDb = () => {
+    const db = base()
+    db.groups[0].studentIds = ['s_001', 's_002', 's_003']
+    return createSessions(db, draft({ mode: 'group', groupId: 'g_001', studentIds: [], repeat: { kind: 'none', weekdays: [], end: { type: 'count', count: 1 } } }))
+  }
+  const entry = (studentId: string, status: 'completed' | 'no_show' | 'advance_cancel' | 'same_day_cancel') => ({
+    studentId,
+    status,
+    progress: '작은 별',
+    comment: '',
+    privateNote: '',
+  })
+
+  it('완료 기준 6: 3명 중 1명 결석 → 2명 수업 횟수 +1, 결석자는 차감 규칙대로', () => {
+    const { db, created } = groupDb()
+    const id = created[0].id
+    const before = { a: counts(db, 's_001'), b: counts(db, 's_002'), c: counts(db, 's_003') }
+    const after = applyAttendance(db, id, [entry('s_001', 'completed'), entry('s_002', 'completed'), entry('s_003', 'no_show')], NOW)
+    expect(counts(after, 's_001').lessonCount).toBe(before.a.lessonCount + 1)
+    expect(counts(after, 's_002').lessonCount).toBe(before.b.lessonCount + 1)
+    expect(counts(after, 's_003').lessonCount).toBe(before.c.lessonCount)
+    expect(counts(after, 's_003').remaining).toBe(before.c.remaining - 1) // 결석 = 차감 (기본값)
+    // DECISION: D2 — 단체 수업도 1회 차감
+    expect(counts(after, 's_001').remaining).toBe(before.a.remaining - 1)
+    expect(after.sessions.find((s) => s.id === id)!.state).toBe('done')
+    const noShowOff = { ...after, settings: { ...after.settings, deductRules: { ...after.settings.deductRules, no_show: false } } }
+    // 결석 차감 OFF → 이번 결석과 seed의 기존 결석(12/5) 모두 차감 안 됨
+    expect(counts(noShowOff, 's_003').remaining).toBe(before.c.remaining + 1)
+  })
+
+  it('다시 처리하면 기록을 새로 만들지 않고 수정', () => {
+    const { db, created } = groupDb()
+    const id = created[0].id
+    const once = applyAttendance(db, id, [entry('s_001', 'completed')], NOW)
+    const twice = applyAttendance(once, id, [entry('s_001', 'no_show')], NOW)
+    const logs = twice.lessonLogs.filter((l) => l.sessionId === id)
+    expect(logs).toHaveLength(1)
+    expect(logs[0].status).toBe('no_show')
+  })
+
+  it('모두 취소면 일정 상태 cancelled, 처리 취소하면 기록 삭제 + 예정', () => {
+    const db = applyAttendance(base(), 'ses_00009', [entry('s_002', 'advance_cancel')], NOW)
+    expect(db.sessions.find((s) => s.id === 'ses_00009')!.state).toBe('cancelled')
+    const reset = resetAttendance(db, 'ses_00009')
+    expect(reset.sessions.find((s) => s.id === 'ses_00009')!.state).toBe('scheduled')
+    expect(reset.lessonLogs.some((l) => l.sessionId === 'ses_00009')).toBe(false)
+  })
+
+  it('기록을 지워 일정에 남은 기록이 없으면 예정으로 되돌림', () => {
+    const db = deleteLog(base(), 'log_00007')
+    expect(db.sessions.find((s) => s.id === 'ses_00013')!.state).toBe('scheduled')
+  })
+})
+
+describe('학생', () => {
+  const input = (over: Partial<StudentInput> = {}): StudentInput => ({
+    name: '박서연',
+    loginId: '박서연',
+    phone: '010-0000-1111',
+    guardianPhone: '',
+    gender: '여성',
+    registeredAt: '2026-12-09',
+    status: 'active',
+    openingLessonCount: 0,
+    openingRemaining: 8,
+    memo: '',
+    ...over,
+  })
+
+  it('추가: 다음 id, 동명이인 아이디 거부(공백·대소문자 무시)', () => {
+    const { db, student } = createStudent(base(), input(), null, NOW)
+    expect(student.id).toBe('s_004')
+    expect(db.students).toHaveLength(4)
+    expect(() => createStudent(db, input({ loginId: ' 박서연 ' }), null, NOW)).toThrow('이미 쓰는 아이디')
+    expect(() => createStudent(db, input({ loginId: '' }), null, NOW)).toThrow(OpError)
+  })
+
+  it('비밀번호 원천: 연락처 → 보호자 연락처 뒤 4자리', () => {
+    expect(pinFromPhones('010-1234-5678', '')).toBe('5678')
+    expect(pinFromPhones('', '010-9999-4321')).toBe('4321')
+    expect(pinFromPhones('***-****-5678', '')).toBe('5678') // 마스킹된 값도 뒤 4자리는 남아 있음
+    expect(pinFromPhones('', '')).toBeNull()
+  })
+
+  it('삭제: 기록·충전·명단·일정에서 모두 제거, 빈 일정은 삭제', () => {
+    const db = deleteStudent(base(), 's_001')
+    const json = JSON.stringify(db)
+    expect(json).not.toContain('"s_001"')
+    expect(db.sessions.some((s) => s.id === 'ses_00001')).toBe(false) // 김하은 개인 수업
+    expect(db.sessions.find((s) => s.id === 'ses_00005')!.studentIds).toEqual(['s_003']) // 합주반 수업은 남음
+  })
+
+  it('회차 충전 → 잔여 증가', () => {
+    const db = addCredit(base(), { studentId: 's_002', date: '2026-12-09', count: 10, note: '' })
+    expect(counts(db, 's_002').remaining).toBe(counts(base(), 's_002').remaining + 10)
+    expect(() => addCredit(base(), { studentId: 's_002', date: '2026-12-09', count: 0, note: '' })).toThrow(OpError)
+  })
+
+  it('수동 기록 추가/수정 (일정 연결 없음)', () => {
+    const add = saveLog(base(), null, { studentId: 's_002', date: '2026-12-02', status: 'completed', progress: ' 코드 C ', comment: '', privateNote: '' }, NOW)
+    const log = add.lessonLogs.at(-1)!
+    expect(log).toMatchObject({ id: 'log_00008', sessionId: null, progress: '코드 C', imported: false })
+    const edited = saveLog(add, log.id, { ...log, status: 'no_show' }, NOW)
+    expect(edited.lessonLogs.find((l) => l.id === log.id)!.status).toBe('no_show')
+  })
+})
+
+describe('레슨곡 · 설정', () => {
+  const song = (over: Partial<SongInput> = {}): SongInput => ({
+    startDate: '2026-12-14',
+    title: '새 곡',
+    artist: '',
+    body: '',
+    sheets: [{ name: '악보', url: 'https://drive.google.com/file/d/x/view' }],
+    videoUrl: '',
+    audience: { type: 'all', studentIds: [], groupIds: [] },
+    pinned: false,
+    ...over,
+  })
+  it('완료 기준 8: https:// 가 아닌 주소는 저장 거부', () => {
+    expect(() => saveSong(base(), null, song({ sheets: [{ name: '', url: 'http://x.com' }] }), NOW)).toThrow('링크 주소를 확인해 주세요')
+    expect(() => saveSong(base(), null, song({ videoUrl: 'youtu.be/x' }), NOW)).toThrow('링크 주소를 확인해 주세요')
+    const { db, id } = saveSong(base(), null, song({ sheets: [{ name: '', url: '' }, { name: '', url: ' https://a.com ' }] }), NOW)
+    expect(db.songs.find((s) => s.id === id)!.sheets).toEqual([{ name: '', url: 'https://a.com' }]) // 빈 줄 제거
+  })
+  it('선택 공개인데 대상이 없으면 거부', () => {
+    expect(() => saveSong(base(), null, song({ audience: { type: 'selected', studentIds: [], groupIds: [] } }), NOW)).toThrow(OpError)
+  })
+  it('완료 기준 7: 당일 취소 차감 OFF → 잔여 즉시 재계산', () => {
+    const db0 = base()
+    const db = updateSettings(db0, { deductRules: { ...db0.settings.deductRules, same_day_cancel: false } })
+    expect(counts(db, 's_001').remaining).toBe(counts(db0, 's_001').remaining + 1) // 12/1 당일 취소 1건
+  })
+})

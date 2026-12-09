@@ -1,9 +1,12 @@
-// 로컬 프로토타입용 어댑터 (VITE_DATA_MODE=mock). seed/*.json 만 사용하고 서버와 통신하지 않는다.
+// 로컬 프로토타입용 어댑터 (VITE_DATA_MODE=mock).
+// seed/*.json 으로 시작하고, 변경은 브라우저 localStorage 에 저장한다 (새로고침해도 유지).
 // ⚠️ 여기의 검증은 흉내일 뿐 보안이 아니다. 실제 인증·권한 필터링은 Worker에서 한다 (SPEC 3.3).
-import { sameLoginId, verifyPin } from '../domain/auth'
+import { hashPin, sameLoginId, verifyPin } from '../domain/auth'
+import { OpError } from '../domain/errors'
 import { emptyFailState, isLocked, MAX_FAILURES, recordFailure, type FailState } from '../domain/loginLimit'
+import * as ops from '../domain/ops'
 import { buildStudentBootstrap, toStudentView } from '../domain/permissions'
-import type { Profile, Settings, Student, StudentBootstrap } from '../domain/types'
+import type { Database, Profile, Settings, Student, StudentBootstrap } from '../domain/types'
 import { AuthError, LoginError, type AuthSession, type DataAdapter } from './adapter'
 import { seedDatabase } from './seed'
 
@@ -14,12 +17,36 @@ const MOCK_ADMIN_PASSWORD = '1234'
 const STUDENT_TTL = 30 * 24 * 60 * 60 * 1000 // DECISION: D7 — 학생 로그인 유지 30일
 const ADMIN_TTL = 12 * 60 * 60 * 1000
 const FAIL_KEY = 'mock:loginFail:'
-const LATENCY_MS = 250
+const DB_KEY = 'mock:db'
+const LATENCY_MS = 200
 
-const db = seedDatabase()
-const students = db.students
+// ───────── 저장소 (localStorage) ─────────
+
+function loadDb(): Database {
+  try {
+    const raw = localStorage.getItem(DB_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Database
+      // 스키마가 바뀌었으면 저장본을 버리고 seed 로 다시 시작
+      if (parsed.settings?.schemaVersion === seedDatabase().settings.schemaVersion) return parsed
+    }
+  } catch {
+    /* 깨진 저장본 → seed */
+  }
+  return seedDatabase()
+}
+
+let db: Database = loadDb()
+
+function commit(next: Database) {
+  db = next
+  localStorage.setItem(DB_KEY, JSON.stringify(db))
+}
 
 const delay = () => new Promise((r) => setTimeout(r, LATENCY_MS))
+const nowIso = () => new Date().toISOString()
+
+// ───────── 로그인 제한 ─────────
 
 function readFail(id: string): FailState {
   try {
@@ -34,11 +61,13 @@ function writeFail(id: string, s: FailState | null) {
   else localStorage.removeItem(k)
 }
 
-/** 가짜 토큰: base64(JSON). 서명 없음 — 목업 전용 */
-function makeToken(payload: { sub: string; role: string; exp: number }) {
+// ───────── 가짜 토큰: base64(JSON), 서명 없음 — 목업 전용 ─────────
+
+type TokenPayload = { sub: string; role: string; exp: number }
+function makeToken(payload: TokenPayload) {
   return 'mock.' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
 }
-function readToken(token: string): { sub: string; role: string; exp: number } | null {
+function readToken(token: string): TokenPayload | null {
   if (!token.startsWith('mock.')) return null
   try {
     return JSON.parse(decodeURIComponent(escape(atob(token.slice(5)))))
@@ -46,11 +75,27 @@ function readToken(token: string): { sub: string; role: string; exp: number } | 
     return null
   }
 }
+function requireAdmin(token: string) {
+  const p = readToken(token)
+  if (!p || p.exp < Date.now() || p.role !== 'admin') throw new AuthError('로그인이 필요해요')
+}
 
 function studentProfile(s: Student): Profile {
   return { role: 'student', id: s.id, name: s.name, student: toStudentView(s) }
 }
 const adminProfile: Profile = { role: 'admin', id: 'admin', name: '선생님' }
+
+function randomPin(len = 4): string {
+  const a = crypto.getRandomValues(new Uint32Array(len))
+  return Array.from(a, (n) => String(n % 10)).join('')
+}
+
+/** 관리자 쓰기 공통: 권한 확인 → 연산 → 저장 */
+async function write(token: string, fn: (db: Database) => Database) {
+  await delay()
+  requireAdmin(token)
+  commit(fn(db))
+}
 
 export class MockAdapter implements DataAdapter {
   async login(loginId: string, password: string): Promise<AuthSession> {
@@ -72,7 +117,7 @@ export class MockAdapter implements DataAdapter {
       return { token: makeToken({ sub: 'admin', role: 'admin', exp: now + ADMIN_TTL }), role: 'admin', profile: adminProfile, expiresAt: now + ADMIN_TTL }
     }
 
-    const student = students.find((s) => sameLoginId(s.loginId, loginId))
+    const student = db.students.find((s) => sameLoginId(s.loginId, loginId))
     if (!student || !(await verifyPin(password.trim(), student.pin))) return onFail()
     writeFail(loginId, null)
     if (student.status === 'ended') {
@@ -86,13 +131,13 @@ export class MockAdapter implements DataAdapter {
     const p = readToken(token)
     if (!p || p.exp < Date.now()) return null
     if (p.role === 'admin') return adminProfile
-    const s = students.find((x) => x.id === p.sub)
+    const s = db.students.find((x) => x.id === p.sub)
     if (!s || s.status === 'ended') return null
     return studentProfile(s)
   }
 
   async getSettings(): Promise<Settings> {
-    return db.settings
+    return structuredClone(db.settings)
   }
 
   async getStudentBootstrap(token: string): Promise<StudentBootstrap> {
@@ -101,7 +146,109 @@ export class MockAdapter implements DataAdapter {
     if (!p || p.exp < Date.now() || p.role !== 'student') throw new AuthError('로그인이 필요해요')
     const b = buildStudentBootstrap(db, p.sub)
     if (!b || b.student.status === 'ended') throw new AuthError('로그인이 필요해요')
-    // 실제 네트워크 응답처럼 JSON 왕복 (참조 공유 방지)
-    return JSON.parse(JSON.stringify(b)) as StudentBootstrap
+    return structuredClone(b)
+  }
+
+  // ───────── 관리자 ─────────
+
+  async getAdminData(token: string): Promise<Database> {
+    await delay()
+    requireAdmin(token)
+    return structuredClone(db)
+  }
+
+  async createSessions(token: string, draft: Parameters<typeof ops.createSessions>[1]) {
+    let created: ReturnType<typeof ops.createSessions>['created'] = []
+    await write(token, (d) => {
+      const r = ops.createSessions(d, draft)
+      created = r.created
+      return r.db
+    })
+    return created
+  }
+
+  async updateSession(token: string, id: string, scope: ops.Scope, patch: ops.SessionPatch) {
+    await write(token, (d) => ops.updateSessions(d, id, scope, patch))
+  }
+
+  async deleteSession(token: string, id: string, scope: ops.Scope) {
+    await write(token, (d) => ops.deleteSessions(d, id, scope))
+  }
+
+  async batchSessions(token: string, ids: string[], op: ops.BatchOp) {
+    await write(token, (d) => ops.batchSessions(d, ids, op))
+  }
+
+  async saveAttendance(token: string, sessionId: string, entries: ops.AttendanceEntry[]) {
+    await write(token, (d) => (entries.length ? ops.applyAttendance(d, sessionId, entries, nowIso()) : ops.resetAttendance(d, sessionId)))
+  }
+
+  async createStudent(token: string, input: ops.StudentInput) {
+    const pin = ops.pinFromPhones(input.phone, input.guardianPhone) ?? randomPin()
+    const hash = await hashPin(pin)
+    let student!: Student
+    await write(token, (d) => {
+      const r = ops.createStudent(d, input, hash, nowIso())
+      student = r.student
+      return r.db
+    })
+    return { student: structuredClone(student), pin }
+  }
+
+  async updateStudent(token: string, id: string, input: ops.StudentInput) {
+    await write(token, (d) => ops.updateStudent(d, id, input, nowIso()))
+  }
+
+  async deleteStudent(token: string, id: string) {
+    await write(token, (d) => ops.deleteStudent(d, id))
+  }
+
+  async resetPin(token: string, id: string, mode: 'phone' | 'random') {
+    const s = db.students.find((x) => x.id === id)
+    if (!s) throw new OpError('NOT_FOUND', '학생을 찾을 수 없어요.')
+    const pin = mode === 'phone' ? ops.pinFromPhones(s.phone, s.guardianPhone) : randomPin()
+    if (!pin) throw new OpError('NO_PHONE', '연락처가 없어서 뒤 4자리로 만들 수 없어요. 임의 번호로 만들어 주세요.')
+    const hash = await hashPin(pin)
+    await write(token, (d) => ops.setStudentPin(d, id, hash, nowIso()))
+    writeFail(s.loginId, null) // 잠금도 풀어 준다
+    return { pin }
+  }
+
+  async addCredit(token: string, input: Parameters<typeof ops.addCredit>[1]) {
+    await write(token, (d) => ops.addCredit(d, input))
+  }
+
+  async deleteCredit(token: string, id: string) {
+    await write(token, (d) => ops.deleteCredit(d, id))
+  }
+
+  async saveLog(token: string, id: string | null, input: ops.LogInput) {
+    await write(token, (d) => ops.saveLog(d, id, input, nowIso()))
+  }
+
+  async deleteLog(token: string, id: string) {
+    await write(token, (d) => ops.deleteLog(d, id))
+  }
+
+  async saveSong(token: string, id: string | null, input: ops.SongInput) {
+    let newId = id ?? ''
+    await write(token, (d) => {
+      const r = ops.saveSong(d, id, input, nowIso())
+      newId = r.id
+      return r.db
+    })
+    return newId
+  }
+
+  async deleteSong(token: string, id: string) {
+    await write(token, (d) => ops.deleteSong(d, id))
+  }
+
+  async updateSettings(token: string, patch: Partial<Settings>) {
+    await write(token, (d) => ops.updateSettings(d, patch))
+  }
+
+  async resetSampleData(token: string) {
+    await write(token, () => seedDatabase())
   }
 }

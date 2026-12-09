@@ -7,7 +7,6 @@ export default function AdminLayout() {
   return (
     <AppShell
       appName={settings?.appName ?? ''}
-      showFab
       tabs={[
         { to: '/admin', label: '홈', icon: <HomeIcon />, end: true },
         { to: '/admin/schedule', label: '일정', icon: <CalendarIcon /> },
