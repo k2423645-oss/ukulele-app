@@ -15,8 +15,8 @@ test('로그인 전에는 로그인 화면으로 이동', async ({ page }) => {
   await expect(page.getByText('아이디는 이름, 비밀번호는 전화번호 뒤 4자리예요.')).toBeVisible()
 })
 
-test('학생 김하은 / 5678 → 학생 홈, 관리자 경로 접근 불가', async ({ page }) => {
-  await login(page, '김하은', '5678')
+test('학생 김하은 / 0001 → 학생 홈, 관리자 경로 접근 불가', async ({ page }) => {
+  await login(page, '김하은', '0001')
   await expect(page).toHaveURL(/#\/student$/)
   await expect(page.getByRole('heading', { name: '김하은님, 안녕하세요' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: '주요 메뉴' })
@@ -62,7 +62,7 @@ test('5회 실패 → 잠금 안내', async ({ page }) => {
   await login(page, '이준호', '0000')
   await expect(page.getByRole('alert')).toContainText('15분 뒤에 다시 시도해 주세요')
   // 잠금 중에는 맞는 비밀번호도 거부
-  await login(page, '이준호', '3333')
+  await login(page, '이준호', '0002')
   await expect(page.getByRole('alert')).toContainText('15분 뒤에 다시 시도해 주세요')
 })
 

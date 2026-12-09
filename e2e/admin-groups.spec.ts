@@ -83,7 +83,7 @@ test('명단 변경 → "이후 일정에도 반영" 예: 오늘 이후 미처�
 
   // 새로 들어간 이준호 학생 화면에 합주반 일정이 보임
   await page.getByRole('button', { name: '로그아웃' }).first().click()
-  await loginAt(page, AM, '이준호', '3333', /#\/student$/)
+  await loginAt(page, AM, '이준호', '0002', /#\/student$/)
   await tab(page, '일정')
   await expect(page.getByRole('list', { name: '다가오는 수업' })).toContainText('토요 합주반')
 })

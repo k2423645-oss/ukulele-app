@@ -41,21 +41,21 @@ test('학생 추가 → 비밀번호 안내 → 그 계정으로 로그인, 동�
   await expect(sheet.getByRole('alert')).toContainText('이미 쓰는 아이디예요')
   await sheet.getByLabel('이름').fill('박서연')
   await expect(sheet.getByLabel('로그인 아이디')).toHaveValue('박서연')
-  await sheet.getByLabel('연락처', { exact: true }).fill('010-1234-9876')
+  await sheet.getByLabel('연락처', { exact: true }).fill('010-0000-0004')
   await sheet.getByRole('radio', { name: '여성' }).click()
   await sheet.getByLabel('잔여 회차 (도입 시점)').fill('8')
   await shot(page, 'admin-6-add-student')
   await sheet.getByRole('button', { name: '학생 추가' }).click()
   await toast(page, '학생을 추가했어요')
   const pinSheet = page.getByRole('dialog', { name: '비밀번호를 알려 주세요' })
-  await expect(pinSheet).toContainText('9876')
+  await expect(pinSheet).toContainText('0004')
   await pinSheet.getByRole('button', { name: '확인' }).click()
   await expect(cards(page).filter({ hasText: '박서연' })).toContainText('잔여 8회')
 
   await page.reload() // localStorage 유지
   await expect(cards(page)).toHaveCount(4)
   await page.getByRole('button', { name: '로그아웃' }).click()
-  await loginAt(page, AM, '박서연', '9876', /#\/student$/)
+  await loginAt(page, AM, '박서연', '0004', /#\/student$/)
   await expect(page.getByRole('heading', { name: '박서연님, 안녕하세요' })).toBeVisible()
   await expect(stat(page, '잔여 회차')).toContainText('8회')
 })
@@ -122,9 +122,9 @@ test('비밀번호 재설정 → 새 비밀번호로 로그인, 종료 처리 �
   await pinSheet.getByRole('button', { name: '확인' }).click()
   await page.getByRole('button', { name: '로그아웃' }).click()
 
-  if (pin !== '4321') {
+  if (pin !== '0003') {
     await page.getByLabel('아이디').fill('이준호2')
-    await page.getByLabel('비밀번호').fill('4321')
+    await page.getByLabel('비밀번호').fill('0003')
     await page.getByRole('button', { name: '로그인' }).click()
     await expect(page.getByRole('alert')).toContainText('맞지 않아요')
   }

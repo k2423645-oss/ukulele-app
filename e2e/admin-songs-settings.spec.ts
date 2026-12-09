@@ -40,7 +40,7 @@ test('완료 기준 8: 레슨곡 링크 입력 · https 검사 · 토요 합주�
   await logout(page)
 
   // 반 학생(이준호2): 다가오는 곡에 보이고 링크는 새 탭
-  await loginAt(page, AM, '이준호2', '4321', /#\/student$/)
+  await loginAt(page, AM, '이준호2', '0003', /#\/student$/)
   await tab(page, '레슨곡')
   await page.getByRole('list', { name: '다가오는 곡' }).getByRole('link', { name: /합주반 새 곡/ }).click()
   await expect(page.getByRole('heading', { name: '합주반 새 곡' })).toBeVisible()
@@ -49,7 +49,7 @@ test('완료 기준 8: 레슨곡 링크 입력 · https 검사 · 토요 합주�
   await logout(page)
 
   // 반이 아닌 학생(이준호): 안 보임
-  await loginAt(page, AM, '이준호', '3333', /#\/student$/)
+  await loginAt(page, AM, '이준호', '0002', /#\/student$/)
   await tab(page, '레슨곡')
   await expect(page.getByText('합주반 새 곡')).toHaveCount(0)
 })
@@ -89,7 +89,7 @@ test('완료 기준 7: "당일 취소" 차감 OFF → 잔여 즉시 재계산 (�
   await tab(page, '학생')
   await expect(kim).toContainText('잔여 12회')
   await logout(page)
-  await loginAt(page, AM, '김하은', '5678', /#\/student$/)
+  await loginAt(page, AM, '김하은', '0001', /#\/student$/)
   await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('12회')
 })
 
@@ -137,7 +137,7 @@ test('완료 기준 9 일부: 1440px PC 폭에서도 모든 탭 가로 넘침 �
   }
   await shot(page, 'admin-11-pc-1440')
   await logout(page)
-  await loginAt(page, AM, '김하은', '5678', /#\/student$/)
+  await loginAt(page, AM, '김하은', '0001', /#\/student$/)
   for (const name of ['홈', '일정', '레슨곡', '내 기록']) {
     await tab(page, name)
     await noHorizontalScroll(page)

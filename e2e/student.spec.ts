@@ -30,7 +30,7 @@ async function expectNoText(page: Page, words: string[]) {
 }
 
 test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
-  await loginAs(page, '김하은', '5678')
+  await loginAs(page, '김하은', '0001')
 
   // 홈
   await expect(page.getByRole('heading', { name: '김하은님, 안녕하세요' })).toBeVisible()
@@ -114,7 +114,7 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
 })
 
 test('이준호 (수강중, 기록 없음)', async ({ page }) => {
-  await loginAs(page, '이준호', '3333')
+  await loginAs(page, '이준호', '0002')
 
   await expect(page.getByRole('heading', { name: '이준호님, 안녕하세요' })).toBeVisible()
   await expect(page.getByText('수업 횟수').locator('..')).toContainText('0회')
@@ -144,7 +144,7 @@ test('이준호 (수강중, 기록 없음)', async ({ page }) => {
 })
 
 test('이준호2 (휴강, 동명이인, 보호자 번호 로그인)', async ({ page }) => {
-  await loginAs(page, '이준호2', '4321')
+  await loginAs(page, '이준호2', '0003')
 
   await expect(page.getByRole('heading', { name: '이준호님, 안녕하세요' })).toBeVisible()
   await expect(page.getByText('휴강 중이에요')).toBeVisible()

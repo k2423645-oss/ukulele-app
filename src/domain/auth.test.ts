@@ -7,14 +7,14 @@ const seed = students as Student[]
 const byLogin = (id: string) => seed.find((s) => s.loginId === id)!
 
 describe('verifyPin — xlsx_to_json.py 해시 호환', () => {
-  it('seed 김하은 / 5678 은 통과', async () => {
-    expect(await verifyPin('5678', byLogin('김하은').pin)).toBe(true)
+  it('seed 김하은 / 0001 은 통과', async () => {
+    expect(await verifyPin('0001', byLogin('김하은').pin)).toBe(true)
   })
   it('틀린 PIN은 거부', async () => {
     expect(await verifyPin('1234', byLogin('김하은').pin)).toBe(false)
   })
-  it('보호자 연락처 뒤 4자리로 만든 PIN (이준호2 / 4321)', async () => {
-    expect(await verifyPin('4321', byLogin('이준호2').pin)).toBe(true)
+  it('보호자 연락처 뒤 4자리로 만든 PIN (이준호2 / 0003)', async () => {
+    expect(await verifyPin('0003', byLogin('이준호2').pin)).toBe(true)
   })
   it('pin 이 없으면 항상 거부', async () => {
     expect(await verifyPin('0000', null)).toBe(false)

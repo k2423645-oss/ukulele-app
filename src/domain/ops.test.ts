@@ -169,7 +169,7 @@ describe('학생', () => {
   const input = (over: Partial<StudentInput> = {}): StudentInput => ({
     name: '박서연',
     loginId: '박서연',
-    phone: '010-0000-1111',
+    phone: '010-0000-0005',
     guardianPhone: '',
     gender: '여성',
     registeredAt: '2026-12-09',
@@ -189,9 +189,9 @@ describe('학생', () => {
   })
 
   it('비밀번호 원천: 연락처 → 보호자 연락처 뒤 4자리', () => {
-    expect(pinFromPhones('010-1234-5678', '')).toBe('5678')
-    expect(pinFromPhones('', '010-9999-4321')).toBe('4321')
-    expect(pinFromPhones('***-****-5678', '')).toBe('5678') // 마스킹된 값도 뒤 4자리는 남아 있음
+    expect(pinFromPhones('010-0000-0001', '')).toBe('0001')
+    expect(pinFromPhones('', '010-0000-0003')).toBe('0003')
+    expect(pinFromPhones('***-****-0001', '')).toBe('0001') // 마스킹된 값도 뒤 4자리는 남아 있음
     expect(pinFromPhones('', '')).toBeNull()
   })
 

@@ -136,7 +136,7 @@ test('완료 기준 6: 단체 수업 처리(1명 결석) → 학생 화면에 �
   await page.getByRole('button', { name: '로그아웃' }).click()
 
   // 김하은: 수업 횟수 15 → 16, 16회차에 공통 + 개인 코멘트
-  await loginAt(page, AM_1209, '김하은', '5678', /#\/student$/)
+  await loginAt(page, AM_1209, '김하은', '0001', /#\/student$/)
   await expect(page.getByText('수업 횟수').locator('..')).toContainText('16회')
   await expect(page.getByText('잔여 회차').locator('..')).toContainText('10회')
   await tab(page, '내 기록')
@@ -148,7 +148,7 @@ test('완료 기준 6: 단체 수업 처리(1명 결석) → 학생 화면에 �
   await page.getByRole('button', { name: '로그아웃' }).click()
 
   // 이준호2: 결석 → 수업 횟수 그대로(3), 잔여 1 → 0 (결석 = 차감)
-  await loginAt(page, AM_1209, '이준호2', '4321', /#\/student$/)
+  await loginAt(page, AM_1209, '이준호2', '0003', /#\/student$/)
   await expect(page.getByText('수업 횟수').locator('..')).toContainText('3회')
   await expect(page.getByText('잔여 회차').locator('..')).toContainText('0회')
   await tab(page, '내 기록')

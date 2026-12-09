@@ -3,7 +3,7 @@
     "id": "s_001",
     "loginId": "김하은",
     "name": "김하은",
-    "phone": "***-****-5678",
+    "phone": "***-****-0001",
     "guardianPhone": "",
     "gender": "여성",
     "registeredAt": "2026-03-02",
@@ -14,8 +14,8 @@
     "pin": {
       "algo": "PBKDF2-SHA256",
       "iter": 100000,
-      "salt": "7lWBj/aGVrQJNpC5LMxhTQ==",
-      "hash": "YaM6Ct7sI87e3PU2NL1lPJml2aV4VTPlMRJeBvyLSaE="
+      "salt": "zXVz9jPmHGo+z8OQtgV9gg==",
+      "hash": "CWgoCazUXo7Iw3lAiNgswtwU4SWbb4abf42Z6eNBMFY="
     },
     "createdAt": "2026-12-09T15:26:57"
   },
@@ -23,7 +23,7 @@
     "id": "s_002",
     "loginId": "이준호",
     "name": "이준호",
-    "phone": "***-****-3333",
+    "phone": "***-****-0002",
     "guardianPhone": "",
     "gender": "남성",
     "registeredAt": "2026-06-03",
@@ -34,8 +34,8 @@
     "pin": {
       "algo": "PBKDF2-SHA256",
       "iter": 100000,
-      "salt": "AQzIyeVqerohErrH/ZQuXA==",
-      "hash": "LLtlRTR8NCTQdhxSLHC8TouDOZscrpEnzxNT4jAnyr0="
+      "salt": "f9RMdwO5IwejSl/xPSfu2w==",
+      "hash": "BJADvIoSgsvd5tns1mK+wplHuDy0ZFzPpNaFRrIltGc="
     },
     "createdAt": "2026-12-09T15:26:57"
   },
@@ -44,7 +44,7 @@
     "loginId": "이준호2",
     "name": "이준호",
     "phone": "",
-    "guardianPhone": "***-****-4321",
+    "guardianPhone": "***-****-0003",
     "gender": "남성",
     "registeredAt": "2026-07-01",
     "status": "paused",
@@ -54,8 +54,8 @@
     "pin": {
       "algo": "PBKDF2-SHA256",
       "iter": 100000,
-      "salt": "fZw8B2PIAOoMePTfD04ReQ==",
-      "hash": "WDbGH5ZgJFBocRcwO6ZJWbFhIoFWxnLtT8irz9Rzbo4="
+      "salt": "yWTrzDo38Hru8FLotc76Pw==",
+      "hash": "PtK6c0fkTx6ir+/x9l+PHFceG+KKzVI/yFD0OKHR2Go="
     },
     "createdAt": "2026-12-09T15:26:57"
   }
