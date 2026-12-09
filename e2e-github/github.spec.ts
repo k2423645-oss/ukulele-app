@@ -22,8 +22,8 @@ async function login(page: Page, id: string, pw: string) {
 }
 const logout = (page: Page) => page.getByRole('button', { name: '로그아웃' }).first().click()
 
-/** 처음 설정: 화면에서 관리자 계정·토큰·변환기 결과(seed 가짜 데이터) 입력 → 암호화 업로드 */
-async function setupRepo(page: Page) {
+/** 처음 설정: 관리자 계정·토큰 입력 + (기본) 빈 데이터 또는 변환기 결과(seed 가짜 데이터) → 암호화 업로드 */
+async function setupRepo(page: Page, source: 'import' | 'empty' = 'import') {
   await page.goto('/#/login')
   await expect(page.getByText('아직 처음 설정을 하지 않았어요.')).toBeVisible()
   await page.getByRole('link', { name: '선생님: 처음 설정하기' }).click()
@@ -31,8 +31,13 @@ async function setupRepo(page: Page) {
   await page.getByLabel(/관리자 비밀번호/).fill(GH.adminPassword)
   await page.getByLabel('비밀번호 확인').fill(GH.adminPassword)
   await page.getByLabel('GitHub 토큰').fill(GH.token)
-  await page.getByLabel('변환기 결과 파일 (JSON 7개)').setInputFiles(seedFiles)
-  await expect(page.getByRole('status').filter({ hasText: '학생 3명' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: '빈 데이터로 시작' })).toHaveAttribute('aria-checked', 'true') // 기본값
+  await expect(page.getByLabel('변환기 결과 파일 (JSON 7개)')).toHaveCount(0)
+  if (source === 'import') {
+    await page.getByRole('radio', { name: '엑셀 변환 파일 가져오기' }).click()
+    await page.getByLabel('변환기 결과 파일 (JSON 7개)').setInputFiles(seedFiles)
+    await expect(page.getByRole('status').filter({ hasText: '학생 3명' })).toBeVisible()
+  }
   await page.getByRole('button', { name: '암호화해서 올리기' }).click()
   await expect(page.getByText('설정을 마쳤어요.')).toBeVisible({ timeout: 30_000 })
 }
@@ -205,4 +210,53 @@ test('충돌: 그사이 다른 커밋이 있어도 최신본에 다시 적용해
   await toast(page, '10회 충전했어요')
   expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', '(다른 곳에서 저장)', 'update data'])
   await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회')
+})
+
+test('빈 데이터로 시작 → 학생 추가 → 학생 로그인, 나중에 설정에서 엑셀 변환 파일 가져오기', async ({ page }) => {
+  await setupRepo(page, 'empty')
+  await expect(page.getByText('빈 데이터로 시작했어요.')).toBeVisible()
+  expect(await files(page)).toEqual(['README.md', 'admin.enc', 'meta.json']) // 학생 파일 없음
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data'])
+
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await expect(page).toHaveURL(/#\/admin$/)
+  await expect(page.getByRole('group', { name: /현황$/ }).getByRole('button')).toHaveText(['신규 등록0', '레슨 회원0', '레슨 완료0', '취소0'])
+  await tab(page, '학생')
+  await expect(page.getByText('아직 학생이 없어요.')).toBeVisible()
+  await tab(page, '설정')
+  await expect(page.getByLabel('곡 메뉴 이름')).toHaveValue('레슨곡') // 기본 설정
+  await expect(page.getByRole('switch', { name: '당일 취소 차감' })).toHaveAttribute('aria-checked', 'true')
+
+  // 학생 추가 → 학생 파일 1개 생김
+  await tab(page, '학생')
+  await page.getByRole('button', { name: '학생 추가' }).click()
+  const sheet = page.getByRole('dialog', { name: '학생 추가' })
+  await sheet.getByLabel('이름').fill('박서연')
+  await sheet.getByLabel('연락처', { exact: true }).fill('010-0000-0007')
+  await sheet.getByLabel('잔여 회차 (도입 시점)').fill('8')
+  await sheet.getByRole('button', { name: '학생 추가' }).click()
+  await expect(page.getByRole('dialog', { name: '비밀번호를 알려 주세요' })).toContainText('0007', { timeout: 15_000 })
+  await page.getByRole('dialog', { name: '비밀번호를 알려 주세요' }).getByRole('button', { name: '확인' }).click()
+  expect((await files(page)).filter((f) => f.startsWith('students/'))).toHaveLength(1)
+  await logout(page)
+  await login(page, '박서연', '0007')
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('8회')
+  await logout(page)
+
+  // 나중에 설정 → 데이터 가져오기 (전체 바꿔 넣기): seed 3명 파일, 박서연 파일은 지워짐
+  await login(page, GH.adminId, GH.adminPassword)
+  await tab(page, '설정')
+  await page.getByLabel('변환기 결과 파일 (JSON 7개)').setInputFiles(seedFiles)
+  await expect(page.getByRole('status').filter({ hasText: '학생 3명' })).toBeVisible()
+  await page.getByRole('button', { name: '가져오기', exact: true }).click()
+  await page.getByRole('dialog', { name: '데이터를 바꿔 넣을까요?' }).getByRole('button', { name: '가져오기' }).click()
+  await toast(page, '데이터를 가져왔어요')
+  const ch = await lastChange(page)
+  expect(ch.added).toHaveLength(3)
+  expect(ch.removed).toHaveLength(1)
+  expect((await files(page)).filter((f) => f.startsWith('students/'))).toHaveLength(3)
+  await logout(page)
+  await login(page, '김하은', '0001')
+  await expect(page.getByText('수업 횟수', { exact: true }).locator('..')).toContainText('15회')
 })

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Field, inputCls } from '../components/form'
+import { Field, inputCls, Segmented } from '../components/form'
 import { JsonFilesInput } from '../components/JsonFilesInput'
 import { btn } from '../components/Sheet'
 import { api } from '../data'
@@ -8,18 +8,36 @@ import type { ImportFiles } from '../data/adapter'
 import { sameLoginId } from '../domain/auth'
 import { MIN_ADMIN_PASSWORD } from '../domain/crypto'
 import { OpError } from '../domain/errors'
+import { DEFAULT_SETTINGS } from '../domain/settings'
 
-/** 처음 설정 (GitHub 전용 모드, SPEC 7.4): 관리자 계정 + GitHub 토큰 + 변환기 결과 → 암호화해서 업로드 */
+type Source = 'empty' | 'import'
+
+/** 빈 데이터: 학생·단체반·일정·기록·충전·레슨곡 0건 + 기본 설정 */
+const emptyFiles = (): ImportFiles => ({
+  students: [],
+  groups: [],
+  sessions: [],
+  lessonLogs: [],
+  credits: [],
+  songs: [],
+  settings: structuredClone(DEFAULT_SETTINGS),
+})
+
+/**
+ * 처음 설정 (GitHub 전용 모드, SPEC 7.4): 관리자 계정 + GitHub 토큰 + 시작할 데이터 → 암호화해서 업로드
+ * 시작할 데이터: 빈 데이터(기본) 또는 엑셀 변환 파일. 엑셀 가져오기는 나중에 설정 → 데이터 가져오기로도 할 수 있다.
+ */
 export default function Setup() {
   const [adminId, setAdminId] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
   const [githubToken, setGithubToken] = useState('')
+  const [source, setSource] = useState<Source>('empty')
   const [files, setFiles] = useState<ImportFiles | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
-  const [done, setDone] = useState<number | null>(null)
+  const [done, setDone] = useState<{ students: number; source: Source } | null>(null)
   const [already, setAlready] = useState(false)
 
   useEffect(() => {
@@ -28,14 +46,15 @@ export default function Setup() {
 
   if (!api.github) return <Navigate to="/login" replace />
 
-  const studentIds = Array.isArray(files?.students) ? (files.students as { loginId?: string }[]).map((s) => s.loginId ?? '') : []
+  const importing = source === 'import'
+  const studentIds = importing && Array.isArray(files?.students) ? (files.students as { loginId?: string }[]).map((s) => s.loginId ?? '') : []
   const problems = [
     !adminId.trim() && '관리자 아이디를 입력해 주세요.',
     adminId.trim() && studentIds.some((s) => sameLoginId(s, adminId)) && '학생 아이디와 같은 관리자 아이디는 쓸 수 없어요.',
     password.length < MIN_ADMIN_PASSWORD && `관리자 비밀번호는 ${MIN_ADMIN_PASSWORD}자 이상이어야 해요.`,
     password2 !== password && '두 비밀번호가 달라요.',
     !githubToken.trim() && 'GitHub 토큰을 입력해 주세요.',
-    !files && '변환기 결과 파일을 선택해 주세요.',
+    importing && !files && '변환기 결과 파일을 선택해 주세요.',
   ].filter(Boolean) as string[]
 
   const submit = async (e: FormEvent) => {
@@ -44,8 +63,10 @@ export default function Setup() {
     setError(null)
     setProgress('준비하는 중…')
     try {
-      const r = await api.github!.setup({ adminId, password, githubToken, files: files! }, (d, t) => setProgress(`학생 파일 열쇠 만드는 중… ${d}/${t}`))
-      setDone(r.students)
+      const r = await api.github!.setup({ adminId, password, githubToken, files: importing ? files! : emptyFiles() }, (d, t) =>
+        setProgress(`학생 파일 열쇠 만드는 중… ${d}/${t}`),
+      )
+      setDone({ students: r.students, source })
     } catch (err) {
       setError(err instanceof OpError ? err.message : '설정하지 못했어요. 다시 시도해 주세요.')
     } finally {
@@ -67,10 +88,19 @@ export default function Setup() {
     return shell(
       <div className="mt-8 space-y-4" role="status">
         <p className="text-lg font-semibold">설정을 마쳤어요.</p>
-        <p className="text-[15px] leading-relaxed">학생 {done}명의 파일을 암호화해서 올렸어요. 이 기기에서는 바로 저장할 수 있어요.</p>
-        <p className="rounded-xl bg-warn/10 px-3 py-2.5 text-sm leading-relaxed">
-          변환기 결과 폴더(out/)와 채운 엑셀에는 연락처·학생 비밀번호 원문이 있어요. 이제 지워 주세요.
-        </p>
+        {done.source === 'empty' ? (
+          <p className="text-[15px] leading-relaxed">
+            빈 데이터로 시작했어요. 이 기기에서는 바로 저장할 수 있어요. 학생은 관리자 화면의 학생 탭에서 추가하거나, 설정 → 데이터 가져오기로 엑셀
+            변환 파일을 넣을 수 있어요.
+          </p>
+        ) : (
+          <>
+            <p className="text-[15px] leading-relaxed">학생 {done.students}명의 파일을 암호화해서 올렸어요. 이 기기에서는 바로 저장할 수 있어요.</p>
+            <p className="rounded-xl bg-warn/10 px-3 py-2.5 text-sm leading-relaxed">
+              변환기 결과 폴더(out/)와 채운 엑셀에는 연락처·학생 비밀번호 원문이 있어요. 이제 지워 주세요.
+            </p>
+          </>
+        )}
         <Link to="/login" className={`${btn.primary} flex items-center justify-center`}>
           로그인하러 가기
         </Link>
@@ -113,19 +143,39 @@ export default function Setup() {
       >
         <input id="su-token" type="password" value={githubToken} onChange={(e) => setGithubToken(e.target.value)} autoComplete="off" className={inputCls} />
       </Field>
-      <div className="mt-4">
-        <JsonFilesInput
-          onChange={(f, err) => {
-            setFiles(f)
-            setFileError(err)
-          }}
+      <Field
+        label="시작할 데이터"
+        hint={
+          importing
+            ? '엑셀을 tools/xlsx_to_json.py 로 변환한 파일 7개를 선택해 주세요.'
+            : '학생·일정·기록·레슨곡 없이 기본 설정으로 시작해요. 엑셀 변환 파일은 나중에 설정 → 데이터 가져오기로 넣을 수 있어요.'
+        }
+      >
+        <Segmented
+          label="시작할 데이터"
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: 'empty', label: '빈 데이터로 시작' },
+            { value: 'import', label: '엑셀 변환 파일 가져오기' },
+          ]}
         />
-        {fileError && (
-          <p role="alert" className="mt-2 text-sm text-warn">
-            {fileError}
-          </p>
-        )}
-      </div>
+      </Field>
+      {importing && (
+        <div className="mt-4">
+          <JsonFilesInput
+            onChange={(f, err) => {
+              setFiles(f)
+              setFileError(err)
+            }}
+          />
+          {fileError && (
+            <p role="alert" className="mt-2 text-sm text-warn">
+              {fileError}
+            </p>
+          )}
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="mt-4 rounded-btn bg-bg px-4 py-3 text-sm">
