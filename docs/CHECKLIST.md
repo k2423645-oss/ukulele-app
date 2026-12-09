@@ -48,4 +48,5 @@
 - [x] GitHub 어댑터(학생 읽기·관리자 쓰기·충돌 재시도), 처음 설정·데이터 가져오기·토큰 등록·읽기 전용·속도 재기·비밀번호 보기
 - [x] E2E: 가져오기 → 관리자 저장 → 학생 로그인, 공개 저장소 평문 검사 (가짜 GitHub)
 - [ ] 실제 GitHub 저장소로 확인 (README "운영 시작하기"), 실제 휴대폰에서 속도 재기
-- [ ] GitHub Actions → Pages 배포, README 운영 가이드
+- [x] GitHub Actions → Pages 배포 워크플로(`.github/workflows/deploy.yml`), README 운영 가이드
+- [ ] GitHub 에서 첫 배포 실행 확인

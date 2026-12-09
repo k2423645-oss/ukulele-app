@@ -1,0 +1,75 @@
+# GitHub Pages 자동 배포 — main 에 push 하거나 Actions 화면에서 직접 실행
+# 필요한 설정 (저장소 Settings):
+#   - Pages → Build and deployment → Source: "GitHub Actions"
+#   - Secrets and variables → Actions → Variables 탭 → VITE_DATA_REPO = "<GitHub 아이디>/ukulele-data"
+#     (비밀값이 아니라 공개 저장소 이름이라 Secrets 가 아니라 Variables 에 둔다)
+# 운영 빌드는 GitHub 전용 모드만 가능하고, 목업·seed·프로토타입 계정은 번들에 들어가지 않는다 (vite.config.ts).
+name: Pages 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 배포가 겹치면 마지막 것만 (진행 중인 배포는 취소하지 않음)
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 설정 확인
+        env:
+          VITE_DATA_REPO: ${{ vars.VITE_DATA_REPO }}
+        run: |
+          if [ -z "$VITE_DATA_REPO" ]; then
+            echo "::error::저장소 Variables 에 VITE_DATA_REPO(예: 내아이디/ukulele-data)를 먼저 넣어 주세요."
+            exit 1
+          fi
+          echo "데이터 저장소: $VITE_DATA_REPO"
+
+      - run: npm ci
+
+      - name: 단위 테스트
+        run: npm test
+
+      - name: 운영 빌드 (GitHub 전용 모드)
+        env:
+          VITE_DATA_REPO: ${{ vars.VITE_DATA_REPO }}
+        run: npm run build
+
+      - name: 빌드 결과에 목업·가짜 데이터가 없는지 확인
+        run: |
+          for pat in 'mock:db' 'MOCK_ADMIN' 'ses_00001' '127.0.0.1:8788' 'fake-dev-token'; do
+            if grep -rqF -- "$pat" dist; then echo "::error::운영 빌드에 '$pat' 가 들어 있어요"; exit 1; fi
+          done
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

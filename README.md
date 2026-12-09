@@ -32,13 +32,14 @@ ukulele-data (공개)                ← meta.json(개인정보 없음) · admin
 |---|---|
 | 1 | GitHub 에 공개 저장소 2개: `ukulele-app`(이 코드), `ukulele-data`(**README 하나로 초기화**, 나머지는 앱이 만듦) |
 | 2 | Fine-grained 토큰: Repository access = `ukulele-data` 만, 권한 **Contents: Read and write** 만, 만료일 설정 |
-| 3 | 앱 빌드 → `dist/` 를 Pages 로 (아래 명령, 6단계 GitHub Actions 로 자동화 예정) |
+| 3 | 자동 배포 설정: `ukulele-app` → Settings → Pages → Source **GitHub Actions**, Settings → Secrets and variables → Actions → **Variables** 에 `VITE_DATA_REPO` = `<내 아이디>/ukulele-data` → main 에 push 하면 `.github/workflows/deploy.yml` 이 테스트·빌드·배포 |
 | 4 | 엑셀 작성 → `python tools/xlsx_to_json.py 엑셀.xlsx out/` (내 컴퓨터에서만) |
 | 5 | 앱 로그인 화면 → **선생님: 처음 설정하기** → 관리자 아이디·비밀번호·토큰·`out/*.json` 7개 선택 → 암호화해서 올리기 |
 | 6 | `out/` 폴더와 채운 엑셀 지우기 (연락처·학생 비밀번호 원문이 있음) |
 | 7 | 다른 기기에서 저장하려면: 관리자 로그인 → 설정 → **이 기기에서 저장하기** → 토큰 등록 (토큰 없는 기기는 읽기 전용) |
 | 8 | 학생 휴대폰에서 설정 → **이 기기 속도 재기**(관리자 화면)로 로그인 계산 시간 확인 — 1초 안쪽이면 괜찮아요 |
 
+내 컴퓨터에서 운영 빌드만 확인하려면:
 ```powershell
 # PowerShell
 $env:VITE_DATA_REPO = "<내 GitHub 아이디>/ukulele-data"; npm run build
