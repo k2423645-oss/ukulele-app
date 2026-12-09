@@ -1,0 +1,34 @@
+# 1단계 체크리스트 (SPEC 11장)
+
+## 1. 프로젝트 세팅
+- [x] Vite + React + TypeScript, Tailwind v4 (디자인 토큰 SPEC 8.1 · D5 로고 빨강), Pretendard
+- [x] PWA (vite-plugin-pwa, 매니페스트·아이콘), HashRouter, TanStack Query
+- [x] DataAdapter 인터페이스 + MockAdapter (`seed/*.json`)
+- [x] Vitest (domain), Playwright (375px)
+
+## 2. 로그인 + 역할별 라우팅
+- [x] PIN 검증 — PBKDF2-SHA256 WebCrypto, `tools/xlsx_to_json.py` 해시 호환 (테스트로 확인)
+- [x] 로그인 ID 공백 제거·대소문자 무시, 5회 실패 → 15분 잠금, (n/5) 안내, 종료 학생 차단
+- [x] 관리자 / 학생 화면 분기, 역할이 다른 경로 차단, 하단 탭 셸, 로그인 유지, 로그아웃
+- [x] 프로토타입 관리자 계정 admin / 1234 (MockAdapter 전용)
+
+## 3. 학생 화면
+- [ ] 홈 (요약 카드·다음 수업·이번 주 레슨곡·최근 코멘트)
+- [ ] 일정 (월 달력)
+- [ ] 레슨곡 (링크 악보)
+- [ ] 내 기록 (회차 목록·코멘트)
+- [ ] `domain/counts.ts` 계산 규칙 + 테스트
+
+## 4. 관리자 화면
+- [ ] 홈 (이번 달 집계·오늘의 레슨·미처리 알림)
+- [ ] 일정 (추가·반복·단체·범위 수정/삭제·일괄 선택) + `domain/recurrence.ts` 테스트
+- [ ] 수업 처리 시트
+- [ ] 학생 CRUD · 비밀번호 재설정 · 회차 충전
+- [ ] 레슨곡 CRUD (링크, https 검사, 공개 대상)
+- [ ] 설정 (차감 규칙 등)
+
+## 5. Worker
+- [ ] 인증(JWT) · 로그인 제한(KV) · 권한 필터 · GitHub 읽기/쓰기 · sha 충돌 처리
+
+## 6. 배포
+- [ ] GitHub Actions → Pages, `wrangler deploy`, README 운영 가이드

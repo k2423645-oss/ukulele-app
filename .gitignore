@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+
+# 실데이터 금지 — 빈 템플릿(data-template/학생DB_템플릿.xlsx)만 커밋
+*.xlsx
+!data-template/학생DB_템플릿.xlsx
+out/
+data/
+
+# 테스트 산출물
+test-results/
+playwright-report/
+dev-dist/

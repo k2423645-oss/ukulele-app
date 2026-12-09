@@ -1,0 +1,141 @@
+[
+  {
+    "id": "ses_00001",
+    "date": "2026-12-15",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_001",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00002",
+    "date": "2026-12-22",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_001",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00003",
+    "date": "2026-12-29",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_001",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00004",
+    "date": "2027-01-05",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_001",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00005",
+    "date": "2026-12-19",
+    "start": "11:00",
+    "durationMin": 90,
+    "type": "group",
+    "groupId": "g_001",
+    "studentIds": [
+      "s_001",
+      "s_003"
+    ],
+    "seriesId": "series_002",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00006",
+    "date": "2027-01-02",
+    "start": "11:00",
+    "durationMin": 90,
+    "type": "group",
+    "groupId": "g_001",
+    "studentIds": [
+      "s_001",
+      "s_003"
+    ],
+    "seriesId": "series_002",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00007",
+    "date": "2027-01-16",
+    "start": "11:00",
+    "durationMin": 90,
+    "type": "group",
+    "groupId": "g_001",
+    "studentIds": [
+      "s_001",
+      "s_003"
+    ],
+    "seriesId": "series_002",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00008",
+    "date": "2027-01-30",
+    "start": "11:00",
+    "durationMin": 90,
+    "type": "group",
+    "groupId": "g_001",
+    "studentIds": [
+      "s_001",
+      "s_003"
+    ],
+    "seriesId": "series_002",
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  },
+  {
+    "id": "ses_00009",
+    "date": "2026-12-16",
+    "start": "19:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_002"
+    ],
+    "seriesId": null,
+    "location": "",
+    "memo": "",
+    "state": "scheduled"
+  }
+]

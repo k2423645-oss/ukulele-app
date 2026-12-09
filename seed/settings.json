@@ -1,0 +1,14 @@
+{
+  "appName": "KIMSISO Ukulele",
+  "timezone": "Asia/Seoul",
+  "defaultDurationMin": 50,
+  "lowRemainingThreshold": 1,
+  "deductRules": {
+    "completed": true,
+    "same_day_cancel": true,
+    "advance_cancel": false,
+    "no_show": true,
+    "makeup_done": true
+  },
+  "schemaVersion": 1
+}

@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* SPEC 8.1 디자인 토큰 — DECISION: D5 로고 빨강 계열 (토큰만 바꾸면 파랑으로 전환 가능) */
+@theme {
+  --color-primary: #D40D14;
+  --color-primary-soft: #FDECEC;
+  --color-brown: #561415;
+  --color-peach: #FFBFA9;
+  --color-text: #191F28;
+  --color-sub: #8B95A1;
+  --color-bg: #F2F4F6;
+  --color-card: #FFFFFF;
+  --color-done: #16A34A;
+  --color-scheduled: #2563EB;
+  --color-cancelled: #8B95A1;
+  --color-warn: #EA580C;
+  --radius-card: 20px;
+  --radius-btn: 14px;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+}

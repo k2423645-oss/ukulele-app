@@ -1,0 +1,13 @@
+[
+  {
+    "id": "log_00001",
+    "studentId": "s_003",
+    "sessionId": null,
+    "date": "2026-11-03",
+    "status": "completed",
+    "progress": "소문의 낙원",
+    "comment": "good",
+    "imported": true,
+    "createdAt": "2026-12-09T15:26:57"
+  }
+]

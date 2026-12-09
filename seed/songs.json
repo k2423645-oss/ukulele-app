@@ -1,0 +1,26 @@
+[
+  {
+    "id": "song_001",
+    "startDate": "2026-12-14",
+    "title": "소문의 낙원",
+    "artist": "AKMU",
+    "body": "인트로",
+    "sheets": [
+      {
+        "url": "https://drive.google.com/file/d/abc/view",
+        "name": "악보"
+      }
+    ],
+    "videoUrl": "",
+    "audience": {
+      "type": "selected",
+      "studentIds": [
+        "s_001"
+      ],
+      "groupIds": [
+        "g_001"
+      ]
+    },
+    "createdAt": "2026-12-09T15:26:57"
+  }
+]
