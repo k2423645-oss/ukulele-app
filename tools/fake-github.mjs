@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 
 const PORT = Number(process.env.FAKE_GITHUB_PORT ?? 8788)
-const TOKEN = process.env.FAKE_GITHUB_TOKEN ?? 'fake-dev-token'
+const TOKEN = process.env.FAKE_GITHUB_TOKEN ?? 'fake-dev-token-0123456789'
 const sha = () => randomBytes(20).toString('hex')
 
 let trees, commits, ref, log, conflictsLeft, requests

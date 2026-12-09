@@ -65,10 +65,10 @@ npm run dev        # http://localhost:5173
 
 ### GitHub 전용 모드를 로컬에서 (가짜 GitHub, 진짜 토큰 불필요)
 ```bash
-npm run fake-github   # 터미널 1: 가짜 GitHub :8788 (빈 저장소, 토큰 fake-dev-token)
+npm run fake-github   # 터미널 1: 가짜 GitHub :8788 (빈 저장소, 토큰 fake-dev-token-0123456789)
 npm run dev:github    # 터미널 2: 앱 http://localhost:5173
 ```
-→ 로그인 화면 **선생님: 처음 설정하기** → 토큰 `fake-dev-token`, 빈 데이터로 시작하거나 `seed/*.json` 7개를 가져오기.
+→ 로그인 화면 **선생님: 처음 설정하기** → 토큰 `fake-dev-token-0123456789`, 빈 데이터로 시작하거나 `seed/*.json` 7개를 가져오기.
 가짜 GitHub 는 껐다 켜면 빈 저장소로 돌아가요.
 
 | 명령 | 내용 |

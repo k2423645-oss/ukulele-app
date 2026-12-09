@@ -260,3 +260,20 @@ test('빈 데이터로 시작 → 학생 추가 → 학생 로그인, 나중에 
   await login(page, '김하은', '0001')
   await expect(page.getByText('수업 횟수', { exact: true }).locator('..')).toContainText('15회')
 })
+
+test('토큰에 한글·띄어쓰기가 섞이면 "인터넷 연결" 대신 분명한 안내, 저장소는 그대로', async ({ page }) => {
+  await page.goto('/#/setup')
+  await page.getByLabel('관리자 아이디').fill(GH.adminId)
+  await page.getByLabel(/관리자 비밀번호/).fill(GH.adminPassword)
+  await page.getByLabel('비밀번호 확인').fill(GH.adminPassword)
+  await page.getByLabel('GitHub 토큰').fill(`토큰 ${GH.token}`)
+  await expect(page.getByRole('alert').filter({ hasText: '쓸 수 없는 글자' }).first()).toBeVisible() // 입력하자마자
+  await page.getByRole('button', { name: '암호화해서 올리기' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: '쓸 수 없는 글자' }).last()).toBeVisible()
+  await expect(page.getByText('인터넷 연결을 확인해 주세요')).toHaveCount(0)
+  expect(await files(page)).toEqual(['README.md'])
+  // 앞뒤 공백은 지우고 통과
+  await page.getByLabel('GitHub 토큰').fill(`  ${GH.token}  `)
+  await page.getByRole('button', { name: '암호화해서 올리기' }).click()
+  await expect(page.getByText('설정을 마쳤어요.')).toBeVisible({ timeout: 30_000 })
+})

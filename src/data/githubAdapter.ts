@@ -20,6 +20,7 @@ import {
 } from '../domain/crypto'
 import { todaySeoul } from '../domain/date'
 import { OpError } from '../domain/errors'
+import { cleanGithubToken, connectionMessage } from '../domain/githubToken'
 import * as ops from '../domain/ops'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings'
 import type { Database, Profile, Settings, StudentBootstrap } from '../domain/types'
@@ -86,7 +87,7 @@ async function readRaw(path: string, sha: string | null): Promise<string | null>
     // 커밋 sha 로 고정한 주소는 내용이 바뀌지 않으므로 캐시를 써도 항상 그 버전
     res = await fetch(`${RAW}/${REPO}/${sha ?? BRANCH}/${path}`, { cache: sha ? 'default' : 'no-cache' })
   } catch {
-    throw new OpError('NETWORK', '인터넷 연결을 확인해 주세요.')
+    throw new OpError('NETWORK', connectionMessage(navigator.onLine))
   }
   if (res.status === 404) return null
   if (!res.ok) throw new OpError('STORAGE', '데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
@@ -136,7 +137,7 @@ async function gh<T>(githubToken: string, path: string, init: RequestInit = {}):
       },
     })
   } catch {
-    throw new OpError('NETWORK', '인터넷 연결을 확인해 주세요.')
+    throw new OpError('NETWORK', connectionMessage(navigator.onLine))
   }
   if ((res.status === 409 || res.status === 422) && path.startsWith('/git/refs/')) throw new ConflictError()
   if (res.status === 401 || res.status === 403)
@@ -245,7 +246,8 @@ const github: GitHubFeatures = {
     return (await readMeta(await latestSha())) !== null
   },
 
-  async setup({ adminId, password, githubToken, files }, onProgress) {
+  async setup({ adminId, password, githubToken: rawToken, files }, onProgress) {
+    const githubToken = cleanGithubToken(rawToken)
     if (!adminId.trim()) throw new OpError('NO_ADMIN_ID', '관리자 아이디를 입력해 주세요.')
     if (password.length < MIN_ADMIN_PASSWORD) throw new OpError('SHORT_PASSWORD', `관리자 비밀번호는 ${MIN_ADMIN_PASSWORD}자 이상이어야 해요.`)
     if (await github.isSetUp()) throw new OpError('ALREADY', '이미 설정된 저장소예요. 관리자로 로그인한 뒤 설정 → 데이터 가져오기를 써 주세요.')
@@ -290,10 +292,11 @@ const github: GitHubFeatures = {
     return !!(await deviceToken(adminSession(token).key))
   },
 
-  async registerDeviceToken(token, githubToken) {
+  async registerDeviceToken(token, rawToken) {
+    const githubToken = cleanGithubToken(rawToken)
     const { key } = adminSession(token)
-    await checkToken(githubToken.trim())
-    localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(await encryptJson(key, DEVICE_TOKEN_AAD, githubToken.trim())))
+    await checkToken(githubToken)
+    localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(await encryptJson(key, DEVICE_TOKEN_AAD, githubToken)))
   },
 
   forgetDeviceToken() {
@@ -307,8 +310,7 @@ const github: GitHubFeatures = {
 
 /** 토큰으로 데이터 저장소에 쓸 수 있는지 (저장소 정보의 permissions.push) */
 async function checkToken(githubToken: string) {
-  if (!githubToken.trim()) throw new OpError('NO_TOKEN', 'GitHub 토큰을 입력해 주세요.')
-  const repo = await gh<{ permissions?: { push?: boolean } }>(githubToken.trim(), '')
+  const repo = await gh<{ permissions?: { push?: boolean } }>(cleanGithubToken(githubToken), '')
   if (repo.permissions && repo.permissions.push === false)
     throw new OpError('TOKEN', `이 토큰으로는 ${REPO} 에 저장할 수 없어요. Contents 쓰기 권한을 확인해 주세요.`)
 }
@@ -322,7 +324,7 @@ export class GitHubAdapter implements DataAdapter {
     try {
       meta = await readMeta(sha)
     } catch (e) {
-      throw new LoginError('NETWORK', e instanceof OpError ? e.message : '인터넷 연결을 확인해 주세요.')
+      throw new LoginError('NETWORK', e instanceof OpError ? e.message : connectionMessage(navigator.onLine))
     }
     if (!meta) throw new LoginError('NOT_SET_UP', '아직 처음 설정을 하지 않았어요. 선생님이 "처음 설정하기"를 먼저 해 주세요.')
     const invalid = () => new LoginError('INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않아요')

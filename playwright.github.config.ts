@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 export const GH = {
   app: 'http://127.0.0.1:5198',
   github: 'http://127.0.0.1:8788',
-  token: 'fake-dev-token',
+  token: 'fake-dev-token-0123456789',
   adminId: 'teacher',
   adminPassword: 'correct horse 1',
 }

@@ -8,6 +8,7 @@ import type { ImportFiles } from '../data/adapter'
 import { sameLoginId } from '../domain/auth'
 import { MIN_ADMIN_PASSWORD } from '../domain/crypto'
 import { OpError } from '../domain/errors'
+import { githubTokenProblem } from '../domain/githubToken'
 import { DEFAULT_SETTINGS } from '../domain/settings'
 
 type Source = 'empty' | 'import'
@@ -53,7 +54,7 @@ export default function Setup() {
     adminId.trim() && studentIds.some((s) => sameLoginId(s, adminId)) && '학생 아이디와 같은 관리자 아이디는 쓸 수 없어요.',
     password.length < MIN_ADMIN_PASSWORD && `관리자 비밀번호는 ${MIN_ADMIN_PASSWORD}자 이상이어야 해요.`,
     password2 !== password && '두 비밀번호가 달라요.',
-    !githubToken.trim() && 'GitHub 토큰을 입력해 주세요.',
+    githubTokenProblem(githubToken),
     importing && !files && '변환기 결과 파일을 선택해 주세요.',
   ].filter(Boolean) as string[]
 
@@ -142,6 +143,11 @@ export default function Setup() {
         }
       >
         <input id="su-token" type="password" value={githubToken} onChange={(e) => setGithubToken(e.target.value)} autoComplete="off" className={inputCls} />
+        {githubToken.trim() !== '' && githubTokenProblem(githubToken) && (
+          <p role="alert" className="mt-1.5 text-xs text-warn">
+            {githubTokenProblem(githubToken)}
+          </p>
+        )}
       </Field>
       <Field
         label="시작할 데이터"

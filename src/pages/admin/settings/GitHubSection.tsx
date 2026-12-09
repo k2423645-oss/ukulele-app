@@ -9,6 +9,7 @@ import { api } from '../../../data'
 import type { ImportFiles } from '../../../data/adapter'
 import { useAdminAction, useCanWrite } from '../../../data/adminHooks'
 import { measureKdf } from '../../../domain/crypto'
+import { githubTokenProblem } from '../../../domain/githubToken'
 
 /** 설정 → GitHub 전용 모드 (SPEC 3.6·7.4): 이 기기 토큰 · 데이터 가져오기 · 속도 재기 */
 export function GitHubSection() {
@@ -121,7 +122,7 @@ export function GitHubSection() {
         onClose={() => setTokenOpen(false)}
         title="GitHub 토큰 등록"
         footer={
-          <button type="button" className={btn.primary} disabled={busy || !tokenInput.trim()} onClick={saveToken}>
+          <button type="button" className={btn.primary} disabled={busy || !!githubTokenProblem(tokenInput)} onClick={saveToken}>
             {busy ? '확인하는 중…' : '등록'}
           </button>
         }
@@ -136,6 +137,11 @@ export function GitHubSection() {
           }
         >
           <input id="gh-token" type="password" autoComplete="off" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} className={inputCls} />
+          {tokenInput.trim() !== '' && githubTokenProblem(tokenInput) && (
+            <p role="alert" className="mt-1.5 text-xs text-warn">
+              {githubTokenProblem(tokenInput)}
+            </p>
+          )}
         </Field>
       </Sheet>
       <ConfirmSheet
