@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lowRemainingThreshold: 1,
   // DECISION: D2 — SPEC 4.7 기본 차감 규칙, 단체 수업도 1회 차감
   deductRules: { completed: true, same_day_cancel: true, advance_cancel: false, no_show: true, makeup_done: true },
-  schemaVersion: 2, // 2: groups.status 추가
+  schemaVersion: 3, // 2: groups.status · 3: students.pin 원문(암호화 파일 안)
 }
 
 /** 빠진 항목을 기본값으로 채운 설정 (labels·deductRules 는 항목별로) */

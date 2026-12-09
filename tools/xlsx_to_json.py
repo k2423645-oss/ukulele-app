@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → data/*.json
+"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 3)
 
 사용법:
-    python tools/xlsx_to_json.py 학생DB_템플릿.xlsx data/ [--keep-phone]
+    python tools/xlsx_to_json.py 학생DB_템플릿.xlsx out/ [--mask-phone]
 
 - '예시)'로 시작하는 셀이 있는 행은 건너뜁니다.
-- 학생 비밀번호(연락처 뒤 4자리)는 PBKDF2-SHA256으로 해시해서 저장합니다.
-  (Worker에서 WebCrypto PBKDF2로 같은 방식으로 검증)
-- --keep-phone 을 주지 않으면 연락처는 뒤 4자리를 제외하고 마스킹합니다.
+- 결과는 앱의 "처음 설정하기"/"데이터 가져오기"에서 선택하면 앱이 암호화해서 올립니다 (SPEC 7.4).
+- 결과 파일에는 연락처 원문과 학생 비밀번호 원문(연락처 뒤 4자리)이 들어 있습니다.
+  → 절대 커밋·공유하지 말고, 가져오기가 끝나면 out/ 폴더를 지우세요.
+- --mask-phone 을 주면 연락처를 뒤 4자리만 남기고 가립니다 (비밀번호는 그대로 만들어짐).
 - 오류가 1건이라도 있으면 파일을 쓰지 않고 종료합니다(exit 1).
 """
-import base64
-import hashlib
 import json
 import os
 import re
-import secrets
 import sys
 from datetime import date, datetime, timedelta, timezone
 
@@ -31,7 +29,6 @@ for _stream in (sys.stdout, sys.stderr):
     except AttributeError:
         pass
 
-PBKDF2_ITER = 100_000
 DEFAULT_DURATION = 50
 DEFAULT_REPEAT_WEEKS = 8
 MAX_REPEAT_WEEKS = 26  # SPEC 4.3: 반복은 최대 26주(반년)
@@ -130,17 +127,6 @@ def digits(v):
     return re.sub(r"\D", "", v or "")
 
 
-def hash_pin(pin):
-    salt = secrets.token_bytes(16)
-    dk = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, PBKDF2_ITER)
-    return {
-        "algo": "PBKDF2-SHA256",
-        "iter": PBKDF2_ITER,
-        "salt": base64.b64encode(salt).decode(),
-        "hash": base64.b64encode(dk).decode(),
-    }
-
-
 def mask(phone):
     d = digits(phone)
     if len(d) < 4:
@@ -154,7 +140,7 @@ def split_names(v):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    keep_phone = "--keep-phone" in sys.argv
+    keep_phone = "--mask-phone" not in sys.argv
     if len(args) != 2:
         sys.exit(__doc__)
     src, outdir = args
@@ -204,7 +190,7 @@ def main():
             "openingRemaining": to_int(r.get("현재 잔여 회차", ""), "학생", row, "현재 잔여 회차"),
             "memo": r.get("메모", ""),
             "_groupNames": split_names(r.get("단체반", "")),
-            "pin": hash_pin(pin) if pin else None,
+            "pin": pin,  # 원문 4자리 — 앱이 암호화 파일(admin.enc) 안에만 보관 (schemaVersion 3)
             "createdAt": now,
         }
         if r.get("현재 잔여 회차", "") == "":
@@ -383,7 +369,7 @@ def main():
             "no_show": True,
             "makeup_done": True,
         },
-        "schemaVersion": 2,  # 2: groups.status 추가
+        "schemaVersion": 3,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안)
     }
 
     # ---------- 결과 ----------
@@ -410,6 +396,7 @@ def main():
         with open(os.path.join(outdir, fn), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     print(f"완료 → {outdir} (경고 {len(warnings)}건)")
+    print("주의: 이 파일들에는 연락처·학생 비밀번호 원문이 있어요. 커밋·공유하지 말고, 앱에서 가져오기를 마치면 지우세요.")
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
   await expect(page.getByRole('list', { name: '다가오는 곡' }).getByRole('listitem')).toHaveText([/소문의 낙원.*12\/14 수업용/])
   await expect(page.getByRole('list', { name: '이번 주 레슨곡' }).getByRole('listitem')).toHaveText([/오버 더 레인보우.*12\/7 수업용/])
   await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/작은 별.*11\/23 수업용/])
-  await expectNoText(page, ['이준호 전용']) // 다른 학생 대상 곡
+  await expectNoText(page, ['지정 학생 전용']) // 다른 학생 대상 곡
   await noHorizontalScroll(page)
   await shot(page, 'kim-3-songs')
   await page.getByRole('link', { name: /오버 더 레인보우/ }).click()
@@ -131,7 +131,7 @@ test('이준호 (수강중, 기록 없음)', async ({ page }) => {
   await shot(page, 'lee-2-schedule')
 
   await tab(page, '레슨곡')
-  await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/이준호 전용/])
+  await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/지정 학생 전용/])
   await expect(page.getByRole('list', { name: '다가오는 곡' })).toHaveCount(0) // 대상 곡이 없으면 섹션 숨김
   await expectNoText(page, ['작은 별', '소문의 낙원'])
   await shot(page, 'lee-3-songs')
@@ -146,7 +146,8 @@ test('이준호 (수강중, 기록 없음)', async ({ page }) => {
 test('이준호2 (휴강, 동명이인, 보호자 번호 로그인)', async ({ page }) => {
   await loginAs(page, '이준호2', '0003')
 
-  await expect(page.getByRole('heading', { name: '이준호님, 안녕하세요' })).toBeVisible()
+  // 학생 파일에는 이름이 없어 인사말은 로그인할 때 입력한 아이디 (SPEC 3.5)
+  await expect(page.getByRole('heading', { name: '이준호2님, 안녕하세요' })).toBeVisible()
   await expect(page.getByText('휴강 중이에요')).toBeVisible()
   await expect(page.getByText('수업 횟수').locator('..')).toContainText('3회')
   await expect(page.getByText('잔여 회차').locator('..')).toContainText('1회')
@@ -165,7 +166,7 @@ test('이준호2 (휴강, 동명이인, 보호자 번호 로그인)', async ({ p
   await tab(page, '레슨곡')
   await expect(page.getByRole('list', { name: '다가오는 곡' }).getByRole('listitem')).toHaveText([/소문의 낙원/]) // 합주반 대상
   await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/작은 별/])
-  await expectNoText(page, ['이준호 전용'])
+  await expectNoText(page, ['지정 학생 전용'])
   await shot(page, 'lee2-3-songs')
 
   await tab(page, '내 기록')

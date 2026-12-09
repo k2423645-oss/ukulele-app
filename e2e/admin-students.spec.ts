@@ -146,7 +146,8 @@ test('비밀번호 재설정 → 새 비밀번호로 로그인, 종료 처리 �
   await page.getByLabel('아이디').fill('이준호2')
   await page.getByLabel('비밀번호').fill(pin)
   await page.getByRole('button', { name: '로그인' }).click()
-  await expect(page.getByRole('alert')).toContainText('수강이 종료된 계정이에요')
+  // 종료 학생은 파일이 지워져 운영에서는 '맞지 않아요'와 같게 보인다 (SPEC 3.1)
+  await expect(page.getByRole('alert')).toContainText('아이디 또는 비밀번호가 맞지 않아요')
 })
 
 test('기록 없는 학생 삭제 → 목록으로', async ({ page }) => {

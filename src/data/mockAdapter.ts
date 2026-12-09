@@ -1,24 +1,22 @@
 // 로컬 프로토타입용 어댑터 (VITE_DATA_MODE=mock).
 // seed/*.json 으로 시작하고, 변경은 브라우저 localStorage 에 저장한다 (새로고침해도 유지).
-// ⚠️ 여기의 검증은 흉내일 뿐 보안이 아니다. 실제 인증·권한 필터링은 Worker에서 한다 (SPEC 3.3).
-import { hashPin, sameLoginId, verifyPin } from '../domain/auth'
+// ⚠️ 여기의 검증은 흉내일 뿐 보안이 아니다. 운영(GitHub 전용 모드)에서는 암호화 키로 권한이 나뉜다 (SPEC 3장).
+import { sameLoginId } from '../domain/auth'
 import { todaySeoul } from '../domain/date'
 import { OpError } from '../domain/errors'
-import { emptyFailState, isLocked, MAX_FAILURES, recordFailure, type FailState } from '../domain/loginLimit'
 import * as ops from '../domain/ops'
-import { buildStudentBootstrap, toStudentView } from '../domain/permissions'
+import { buildStudentBootstrap } from '../domain/permissions'
 import type { Database, Group, GroupStatus, Profile, Settings, Student, StudentBootstrap } from '../domain/types'
 import { AuthError, LoginError, type AuthSession, type DataAdapter } from './adapter'
 import { migrate } from './migrate'
 import { seedDatabase } from './seed'
 
-// 프로토타입 전용 관리자 계정. 운영(Worker)에서는 Secret ADMIN_ID / ADMIN_PASSWORD_HASH 를 쓴다.
+// 프로토타입 전용 관리자 계정. 운영에서는 처음 설정 때 정한 관리자 ID·비밀번호(8자 이상)를 쓴다.
 const MOCK_ADMIN_ID = 'admin'
 const MOCK_ADMIN_PASSWORD = '1234'
 
 const STUDENT_TTL = 30 * 24 * 60 * 60 * 1000 // DECISION: D7 — 학생 로그인 유지 30일
 const ADMIN_TTL = 12 * 60 * 60 * 1000
-const FAIL_KEY = 'mock:loginFail:'
 const DB_KEY = 'mock:db'
 const LATENCY_MS = 200
 
@@ -48,24 +46,9 @@ function commit(next: Database) {
 const delay = () => new Promise((r) => setTimeout(r, LATENCY_MS))
 const nowIso = () => new Date().toISOString()
 
-// ───────── 로그인 제한 ─────────
-
-function readFail(id: string): FailState {
-  try {
-    return JSON.parse(localStorage.getItem(FAIL_KEY + id.trim().toLowerCase()) ?? '') as FailState
-  } catch {
-    return emptyFailState()
-  }
-}
-function writeFail(id: string, s: FailState | null) {
-  const k = FAIL_KEY + id.trim().toLowerCase()
-  if (s) localStorage.setItem(k, JSON.stringify(s))
-  else localStorage.removeItem(k)
-}
-
 // ───────── 가짜 토큰: base64(JSON), 서명 없음 — 목업 전용 ─────────
 
-type TokenPayload = { sub: string; role: string; exp: number }
+type TokenPayload = { sub: string; role: string; exp: number; name?: string }
 function makeToken(payload: TokenPayload) {
   return 'mock.' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
 }
@@ -82,8 +65,9 @@ function requireAdmin(token: string) {
   if (!p || p.exp < Date.now() || p.role !== 'admin') throw new AuthError('로그인이 필요해요')
 }
 
-function studentProfile(s: Student): Profile {
-  return { role: 'student', id: s.id, name: s.name, student: toStudentView(s) }
+/** 운영과 같이 인사말 이름 = 로그인할 때 입력한 아이디 (학생 파일에는 이름이 없음) */
+function studentProfile(s: Student, typedId: string): Profile {
+  return { role: 'student', id: s.id, name: typedId.trim() || s.loginId }
 }
 const adminProfile: Profile = { role: 'admin', id: 'admin', name: '선생님' }
 
@@ -102,31 +86,21 @@ async function write(token: string, fn: (db: Database) => Database) {
 export class MockAdapter implements DataAdapter {
   async login(loginId: string, password: string): Promise<AuthSession> {
     await delay()
-    const fail = readFail(loginId)
     const now = Date.now()
-    if (isLocked(fail, now)) throw new LoginError('LOCKED', '15분 뒤에 다시 시도해 주세요.')
-
-    const onFail = (): never => {
-      const next = recordFailure(fail, now)
-      writeFail(loginId, next)
-      if (isLocked(next, now)) throw new LoginError('LOCKED', '15분 뒤에 다시 시도해 주세요.')
-      throw new LoginError('INVALID_CREDENTIALS', `아이디 또는 비밀번호가 맞지 않아요 (${next.count}/${MAX_FAILURES})`, next.count)
-    }
+    // 로그인 시도 제한 없음 (서버가 없는 운영 방식과 같게, SPEC 3.1)
+    const invalid = () => new LoginError('INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않아요')
 
     if (sameLoginId(loginId, MOCK_ADMIN_ID)) {
-      if (password !== MOCK_ADMIN_PASSWORD) return onFail()
-      writeFail(loginId, null)
+      if (password !== MOCK_ADMIN_PASSWORD) throw invalid()
       return { token: makeToken({ sub: 'admin', role: 'admin', exp: now + ADMIN_TTL }), role: 'admin', profile: adminProfile, expiresAt: now + ADMIN_TTL }
     }
 
+    // 운영에서는 종료 학생의 파일이 없어 "맞지 않아요"와 같게 보인다
     const student = db.students.find((s) => sameLoginId(s.loginId, loginId))
-    if (!student || !(await verifyPin(password.trim(), student.pin))) return onFail()
-    writeFail(loginId, null)
-    if (student.status === 'ended') {
-      throw new LoginError('ENDED', '수강이 종료된 계정이에요. 선생님께 문의해 주세요.')
-    }
+    if (!student || !student.pin || student.pin !== password.trim() || student.status === 'ended') throw invalid()
     const exp = now + STUDENT_TTL
-    return { token: makeToken({ sub: student.id, role: 'student', exp }), role: 'student', profile: studentProfile(student), expiresAt: exp }
+    const name = loginId.trim()
+    return { token: makeToken({ sub: student.id, role: 'student', exp, name }), role: 'student', profile: studentProfile(student, name), expiresAt: exp }
   }
 
   async me(token: string): Promise<Profile | null> {
@@ -135,7 +109,7 @@ export class MockAdapter implements DataAdapter {
     if (p.role === 'admin') return adminProfile
     const s = db.students.find((x) => x.id === p.sub)
     if (!s || s.status === 'ended') return null
-    return studentProfile(s)
+    return studentProfile(s, p.name ?? '')
   }
 
   async getSettings(): Promise<Settings> {
@@ -192,10 +166,9 @@ export class MockAdapter implements DataAdapter {
 
   async createStudent(token: string, input: ops.StudentInput) {
     const pin = ops.pinFromPhones(input.phone, input.guardianPhone) ?? randomPin()
-    const hash = await hashPin(pin)
     let student!: Student
     await write(token, (d) => {
-      const r = ops.createStudent(d, input, hash, nowIso())
+      const r = ops.createStudent(d, input, pin, nowIso())
       student = r.student
       return r.db
     })
@@ -215,9 +188,7 @@ export class MockAdapter implements DataAdapter {
     if (!s) throw new OpError('NOT_FOUND', '학생을 찾을 수 없어요.')
     const pin = mode === 'phone' ? ops.pinFromPhones(s.phone, s.guardianPhone) : randomPin()
     if (!pin) throw new OpError('NO_PHONE', '연락처가 없어서 뒤 4자리로 만들 수 없어요. 임의 번호로 만들어 주세요.')
-    const hash = await hashPin(pin)
-    await write(token, (d) => ops.setStudentPin(d, id, hash, nowIso()))
-    writeFail(s.loginId, null) // 잠금도 풀어 준다
+    await write(token, (d) => ops.setStudentPin(d, id, pin, nowIso()))
     return { pin }
   }
 

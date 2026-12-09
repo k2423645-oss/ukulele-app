@@ -183,7 +183,7 @@ export function ResetPinSheet({ student, onClose }: { student: Student; onClose:
   if (pin) return <PinResultSheet name={student.name} pin={pin} onClose={onClose} />
   return (
     <Sheet open onClose={onClose} title="비밀번호 재설정">
-      <p className="mb-4 text-sm text-sub">새 비밀번호를 만들면 이전 비밀번호로는 로그인할 수 없어요. 로그인 잠금도 함께 풀려요.</p>
+      <p className="mb-4 text-sm text-sub">새 비밀번호를 만들면 이전 비밀번호로는 로그인할 수 없어요. 저장할 때 학생 파일을 새 비밀번호로 다시 암호화해요.</p>
       <div className="space-y-2 pb-2">
         <button type="button" className={btn.secondary} disabled={busy} onClick={() => go('phone')}>
           연락처 뒤 4자리로

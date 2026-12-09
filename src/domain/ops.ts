@@ -6,7 +6,7 @@ import { OpError } from './errors'
 import { nextIdGen } from './ids'
 import { buildSessions, scopeTargets, type Scope, type SessionDraft } from './recurrence'
 import { isValidLinkUrl } from './songs'
-import type { Credit, Database, Group, GroupStatus, LessonLog, LogStatus, PinHash, Session, Settings, Song, Student } from './types'
+import type { Credit, Database, Group, GroupStatus, LessonLog, LogStatus, Session, Settings, Song, Student } from './types'
 
 const clone = (db: Database): Database => structuredClone(db)
 
@@ -156,7 +156,7 @@ function validateStudent(db: Database, input: StudentInput, selfId?: string) {
 
 const trimStudent = (i: StudentInput): StudentInput => ({ ...i, name: i.name.trim(), loginId: i.loginId.trim(), memo: i.memo.trim() })
 
-export function createStudent(db: Database, input: StudentInput, pin: PinHash | null, nowIso: string): { db: Database; student: Student } {
+export function createStudent(db: Database, input: StudentInput, pin: string | null, nowIso: string): { db: Database; student: Student } {
   validateStudent(db, input)
   const next = clone(db)
   const id = nextIdGen(next.students.map((s) => s.id), 's_', 3)()
@@ -174,7 +174,7 @@ export function updateStudent(db: Database, id: string, input: StudentInput, now
   return next
 }
 
-export function setStudentPin(db: Database, id: string, pin: PinHash | null, nowIso: string): Database {
+export function setStudentPin(db: Database, id: string, pin: string | null, nowIso: string): Database {
   const next = clone(db)
   const s = next.students.find((x) => x.id === id)
   if (!s) throw new OpError('NOT_FOUND', '학생을 찾을 수 없어요.')

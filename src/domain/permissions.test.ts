@@ -1,16 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { seedDatabase } from '../data/seed'
-import { buildStudentBootstrap, canAccessPath, homePathFor, songVisibleTo, toStudentView } from './permissions'
+import { buildStudentBootstrap, canAccessPath, homePathFor, songVisibleTo, toStudentPublic } from './permissions'
 import type { Song } from './types'
 
 const db = seedDatabase()
 
-describe('toStudentView', () => {
-  it('memo·phone·guardianPhone·pin 을 제거한다', () => {
-    const v = toStudentView(db.students[0]) as Record<string, unknown>
-    for (const k of ['memo', 'phone', 'guardianPhone', 'pin']) expect(k in v).toBe(false)
-    expect(v.name).toBe('김하은')
+describe('toStudentPublic (SPEC 3.5)', () => {
+  it('등록일·상태·회차 계산용 숫자만 — 이름·아이디·성별·연락처·메모·비밀번호 없음', () => {
+    const v = toStudentPublic(db.students[0])
+    expect(Object.keys(v).sort()).toEqual(['id', 'openingLessonCount', 'openingRemaining', 'registeredAt', 'status'])
   })
+})
+
+describe('학생 묶음에는 본인 이름·연락처·장소·메모도 없다 (SPEC 3.5)', () => {
+  // 장소·메모가 있는 일정, 메모가 있는 충전을 일부러 넣어 확인
+  const db2 = seedDatabase()
+  db2.students[0].memo = '관리자만 보는 학생 메모'
+  db2.sessions = db2.sessions.map((s) => ({ ...s, location: '비밀 장소', memo: '일정 메모' }))
+  db2.credits = db2.credits.map((c) => ({ ...c, note: '충전 메모' }))
+  db2.lessonLogs = db2.lessonLogs.map((l) => ({ ...l, privateNote: '비공개 메모' }))
+  for (const me of db2.students) {
+    it(`${me.loginId}`, () => {
+      const json = JSON.stringify(buildStudentBootstrap(db2, me.id))
+      for (const s of [me.name, `"${me.loginId}"`, '010-0000', '"phone"', '"guardianPhone"', '"gender"', '"pin"', '관리자만 보는', '비밀 장소', '일정 메모', '충전 메모', '비공개 메모', 'privateNote'])
+        expect(json, `"${s}" 가 있으면 안 돼요`).not.toContain(s)
+    })
+  }
 })
 
 describe('songVisibleTo', () => {

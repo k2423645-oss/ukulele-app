@@ -3,7 +3,7 @@
     "id": "s_001",
     "loginId": "김하은",
     "name": "김하은",
-    "phone": "***-****-0001",
+    "phone": "010-0000-0001",
     "guardianPhone": "",
     "gender": "여성",
     "registeredAt": "2026-03-02",
@@ -11,19 +11,14 @@
     "openingLessonCount": 12,
     "openingRemaining": 5,
     "memo": "",
-    "pin": {
-      "algo": "PBKDF2-SHA256",
-      "iter": 100000,
-      "salt": "zXVz9jPmHGo+z8OQtgV9gg==",
-      "hash": "CWgoCazUXo7Iw3lAiNgswtwU4SWbb4abf42Z6eNBMFY="
-    },
+    "pin": "0001",
     "createdAt": "2026-12-09T15:26:57"
   },
   {
     "id": "s_002",
     "loginId": "이준호",
     "name": "이준호",
-    "phone": "***-****-0002",
+    "phone": "010-0000-0002",
     "guardianPhone": "",
     "gender": "남성",
     "registeredAt": "2026-06-03",
@@ -31,12 +26,7 @@
     "openingLessonCount": 0,
     "openingRemaining": 4,
     "memo": "",
-    "pin": {
-      "algo": "PBKDF2-SHA256",
-      "iter": 100000,
-      "salt": "f9RMdwO5IwejSl/xPSfu2w==",
-      "hash": "BJADvIoSgsvd5tns1mK+wplHuDy0ZFzPpNaFRrIltGc="
-    },
+    "pin": "0002",
     "createdAt": "2026-12-09T15:26:57"
   },
   {
@@ -44,19 +34,14 @@
     "loginId": "이준호2",
     "name": "이준호",
     "phone": "",
-    "guardianPhone": "***-****-0003",
+    "guardianPhone": "010-0000-0003",
     "gender": "남성",
     "registeredAt": "2026-07-01",
     "status": "paused",
     "openingLessonCount": 3,
     "openingRemaining": 2,
     "memo": "",
-    "pin": {
-      "algo": "PBKDF2-SHA256",
-      "iter": 100000,
-      "salt": "yWTrzDo38Hru8FLotc76Pw==",
-      "hash": "PtK6c0fkTx6ir+/x9l+PHFceG+KKzVI/yFD0OKHR2Go="
-    },
+    "pin": "0003",
     "createdAt": "2026-12-09T15:26:57"
   }
 ]

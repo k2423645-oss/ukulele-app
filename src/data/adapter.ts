@@ -10,13 +10,12 @@ export interface AuthSession {
   expiresAt: number // epoch ms
 }
 
-export type LoginErrorCode = 'INVALID_CREDENTIALS' | 'LOCKED' | 'ENDED' | 'NO_PIN' | 'NETWORK'
+export type LoginErrorCode = 'INVALID_CREDENTIALS' | 'NOT_SET_UP' | 'NETWORK'
 
 export class LoginError extends Error {
   constructor(
     public code: LoginErrorCode,
     message: string,
-    public attempt?: number, // 몇 번째 실패인지 (n/5)
   ) {
     super(message)
   }

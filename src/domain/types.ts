@@ -2,13 +2,6 @@
 
 export type StudentStatus = 'active' | 'paused' | 'ended'
 
-export interface PinHash {
-  algo: 'PBKDF2-SHA256'
-  iter: number
-  salt: string // base64
-  hash: string // base64
-}
-
 export interface Student {
   id: string
   loginId: string
@@ -22,13 +15,14 @@ export interface Student {
   openingRemaining: number
   memo: string
   color?: string
-  pin: PinHash | null
+  /** 학생 비밀번호 원문 4자리 — admin.enc 안에만 (schemaVersion 3). 학생 파일 이름·키를 만드는 데 쓴다 */
+  pin: string | null
   createdAt?: string
   updatedAt?: string
 }
 
-/** 학생 본인에게 내려가는 정보 — memo·phone·guardianPhone·pin 제거 (SPEC 3.3) */
-export type StudentView = Omit<Student, 'memo' | 'phone' | 'guardianPhone' | 'pin'>
+/** 학생 파일에 넣는 본인 정보 — 이름·아이디·성별·연락처·메모·비밀번호 없음 (SPEC 3.5) */
+export type StudentPublic = Pick<Student, 'id' | 'registeredAt' | 'status' | 'openingLessonCount' | 'openingRemaining'>
 
 export type GroupStatus = 'active' | 'inactive'
 
@@ -116,8 +110,8 @@ export interface AdminProfile {
 export interface StudentProfile {
   role: 'student'
   id: string
+  /** 화면 인사말용 — 학생이 로그인할 때 입력한 아이디 (학생 파일에는 이름이 없음) */
   name: string
-  student: StudentView
 }
 
 export type Profile = AdminProfile | StudentProfile
@@ -136,9 +130,9 @@ export interface Database {
 /** 학생에게 보이는 단체반 정보 — 이름만 (다른 학생 명단 제외) */
 export type GroupView = Pick<Group, 'id' | 'name'>
 
-/** GET /api/bootstrap (학생) — 본인 데이터만 */
+/** 학생 파일(students/<id>.enc)의 내용 — 본인 데이터만, SPEC 3.5 */
 export interface StudentBootstrap {
-  student: StudentView
+  student: StudentPublic
   settings: Settings
   sessions: Session[]
   logs: LessonLog[]

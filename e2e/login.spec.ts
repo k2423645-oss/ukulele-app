@@ -54,16 +54,13 @@ test('비밀번호 키패드: 학생은 숫자, 관리자 ID는 일반', async (
   await expect(pw).toHaveAttribute('inputmode', 'text')
 })
 
-test('5회 실패 → 잠금 안내', async ({ page }) => {
-  for (let i = 1; i <= 4; i++) {
+test('틀린 비밀번호 안내 (GitHub 전용 모드: 횟수 표시·잠금 없음, SPEC 3.1)', async ({ page }) => {
+  for (let i = 1; i <= 6; i++) {
     await login(page, '이준호', '0000')
-    await expect(page.getByRole('alert')).toHaveText(`!아이디 또는 비밀번호가 맞지 않아요 (${i}/5)`)
+    await expect(page.getByRole('alert')).toHaveText('!아이디 또는 비밀번호가 맞지 않아요')
   }
-  await login(page, '이준호', '0000')
-  await expect(page.getByRole('alert')).toContainText('15분 뒤에 다시 시도해 주세요')
-  // 잠금 중에는 맞는 비밀번호도 거부
   await login(page, '이준호', '0002')
-  await expect(page.getByRole('alert')).toContainText('15분 뒤에 다시 시도해 주세요')
+  await expect(page).toHaveURL(/#\/student$/)
 })
 
 test('375px 에서 가로 스크롤 없음', async ({ page }) => {

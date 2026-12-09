@@ -74,9 +74,9 @@
   {
     "id": "song_004",
     "startDate": "2026-11-16",
-    "title": "개인 연습곡 (이준호 전용)",
+    "title": "개인 연습곡 (지정 학생 전용)",
     "artist": "예시",
-    "body": "이준호 학생만 보이는 곡이에요.",
+    "body": "지정한 학생만 보이는 곡이에요.",
     "sheets": [
       {
         "url": "https://drive.google.com/file/d/example4/view",

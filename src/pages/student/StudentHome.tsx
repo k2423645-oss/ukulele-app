@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useProfile } from '../../auth/AuthContext'
 import { Card } from '../../components/Card'
 import { SessionCard } from '../../components/SessionCard'
 import { ErrorState, ProgressBar, SectionTitle, SkeletonCards, Stat } from '../../components/ui'
@@ -11,12 +12,13 @@ const more = 'min-h-11 flex items-center text-sm text-sub'
 export default function StudentHome() {
   const q = useStudentBootstrap()
   const d = useStudentDerived(q.data)
+  const profile = useProfile()
 
   return (
     <div>
       <div className="pb-4 pt-2">
         <p className="text-sm text-sub">{formatKoreanDate(todaySeoul())}</p>
-        <h1 className="mt-1 text-2xl font-bold">{q.data ? `${q.data.student.name}님, 안녕하세요` : '안녕하세요'}</h1>
+        <h1 className="mt-1 text-2xl font-bold">{profile.name}님, 안녕하세요</h1>
         {q.data?.student.status === 'paused' && (
           <p className="mt-2 inline-block rounded-full bg-card px-3 py-1 text-xs font-medium text-sub">휴강 중이에요</p>
         )}
