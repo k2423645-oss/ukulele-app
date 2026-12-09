@@ -225,7 +225,7 @@ def main():
         if gname in group_by_name:
             err("단체반", row, f"단체반명 '{gname}'이(가) 중복됩니다")
         ids = [x for x in (find_student(n, "단체반", row) for n in split_names(r.get("학생 이름", ""))) if x]
-        g = {"id": f"g_{i:03d}", "name": gname, "studentIds": ids, "memo": r.get("메모", "")}
+        g = {"id": f"g_{i:03d}", "name": gname, "studentIds": ids, "memo": r.get("메모", ""), "status": "active"}
         groups.append(g)
         group_by_name[gname] = g
     # 학생 시트의 '단체반' 열도 반영
@@ -234,7 +234,7 @@ def main():
             g = group_by_name.get(gname)
             if not g:
                 warnings.append(f"[경고] 학생 '{stu['name']}'의 단체반 '{gname}'이(가) [단체반] 시트에 없어 새로 만듭니다")
-                g = {"id": f"g_{len(groups) + 1:03d}", "name": gname, "studentIds": [], "memo": ""}
+                g = {"id": f"g_{len(groups) + 1:03d}", "name": gname, "studentIds": [], "memo": "", "status": "active"}
                 groups.append(g)
                 group_by_name[gname] = g
             if stu["id"] not in g["studentIds"]:
@@ -366,7 +366,7 @@ def main():
             "no_show": True,
             "makeup_done": True,
         },
-        "schemaVersion": 1,
+        "schemaVersion": 2,  # 2: groups.status 추가
     }
 
     # ---------- 결과 ----------

@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Card } from '../../../components/Card'
 import { Fab } from '../../../components/Fab'
-import { Chip, inputCls } from '../../../components/form'
+import { Chip, inputCls, Segmented } from '../../../components/form'
 import { Badge, EmptyState, ErrorState, SkeletonCards, type Tone } from '../../../components/ui'
-import { useAdminData, useAdminDerived } from '../../../data/adminHooks'
+import { useAdminData, useAdminDerived, type AdminDerived } from '../../../data/adminHooks'
 import { formatDotDate } from '../../../domain/date'
 import { studentColor } from '../../../domain/stats'
 import type { Student, StudentStatus } from '../../../domain/types'
+import { GroupsView } from './GroupsView'
 import { PinResultSheet, STATUS_LABEL, StudentFormSheet } from './StudentSheets'
 
 export const STATUS_TONE: Record<StudentStatus, Tone> = { active: 'done', paused: 'neutral', ended: 'cancelled' }
@@ -21,16 +22,50 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'low', label: '잔여 부족' },
 ]
 
+/** 학생 탭: 상단 [학생 | 단체반] 전환 (주소 ?view=groups 로 유지 — 뒤로 가기·새로고침 대응) */
 export default function AdminStudents() {
   const q = useAdminData()
   const d = useAdminDerived(q.data)
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'groups' ? 'groups' : 'students'
+
+  const toggle = (
+    <Segmented
+      label="학생 탭 보기"
+      value={view}
+      onChange={(v) => setParams(v === 'groups' ? { view: 'groups' } : {}, { replace: true })}
+      options={[
+        { value: 'students', label: '학생' },
+        { value: 'groups', label: '단체반' },
+      ]}
+    />
+  )
+  return (
+    <div>
+      <h1 className="sr-only">{view === 'groups' ? '단체반' : '학생'}</h1>
+      <div className="rounded-xl bg-card p-1">{toggle}</div>
+      {q.isPending ? (
+        <div className="mt-3">
+          <SkeletonCards count={3} />
+        </div>
+      ) : q.isError || !d ? (
+        <div className="mt-3">
+          <ErrorState onRetry={() => q.refetch()} />
+        </div>
+      ) : view === 'groups' ? (
+        <GroupsView d={d} />
+      ) : (
+        <StudentsView d={d} />
+      )}
+    </div>
+  )
+}
+
+function StudentsView({ d }: { d: AdminDerived }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [adding, setAdding] = useState(false)
   const [created, setCreated] = useState<{ s: Student; pin: string } | null>(null)
-
-  if (q.isPending) return <SkeletonCards count={3} />
-  if (q.isError || !d) return <ErrorState onRetry={() => q.refetch()} />
 
   const qn = query.trim().toLowerCase()
   const list = d.db.students
@@ -39,8 +74,7 @@ export default function AdminStudents() {
     .sort((a, b) => Number(a.status === 'ended') - Number(b.status === 'ended') || a.name.localeCompare(b.name, 'ko'))
 
   return (
-    <div>
-      <h1 className="sr-only">학생</h1>
+    <div className="mt-3">
       <input
         type="search"
         aria-label="이름 검색"

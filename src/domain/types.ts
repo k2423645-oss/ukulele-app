@@ -30,11 +30,14 @@ export interface Student {
 /** 학생 본인에게 내려가는 정보 — memo·phone·guardianPhone·pin 제거 (SPEC 3.3) */
 export type StudentView = Omit<Student, 'memo' | 'phone' | 'guardianPhone' | 'pin'>
 
+export type GroupStatus = 'active' | 'inactive'
+
 export interface Group {
   id: string
   name: string
   studentIds: string[]
   memo: string
+  status: GroupStatus // schemaVersion 2 — inactive = "사용 안 함"
 }
 
 export type SessionState = 'scheduled' | 'done' | 'cancelled'

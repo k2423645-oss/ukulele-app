@@ -66,7 +66,7 @@ describe('expandDates', () => {
   })
 })
 
-const groups: Group[] = [{ id: 'g_001', name: '토요 합주반', studentIds: ['s_001', 's_003'], memo: '' }]
+const groups: Group[] = [{ id: 'g_001', name: '토요 합주반', studentIds: ['s_001', 's_003'], memo: '', status: 'active' }]
 const draft = (over: Partial<SessionDraft>): SessionDraft => ({
   mode: 'individual',
   studentIds: ['s_001'],

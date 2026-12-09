@@ -6,7 +6,7 @@ import { OpError } from './errors'
 import { nextIdGen } from './ids'
 import { buildSessions, scopeTargets, type Scope, type SessionDraft } from './recurrence'
 import { isValidLinkUrl } from './songs'
-import type { Credit, Database, LessonLog, LogStatus, PinHash, Session, Settings, Song, Student } from './types'
+import type { Credit, Database, Group, GroupStatus, LessonLog, LogStatus, PinHash, Session, Settings, Song, Student } from './types'
 
 const clone = (db: Database): Database => structuredClone(db)
 
@@ -15,6 +15,8 @@ const clone = (db: Database): Database => structuredClone(db)
 export function createSessions(db: Database, draft: SessionDraft): { db: Database; created: Session[] } {
   if (draft.mode === 'group' ? !draft.groupId : draft.studentIds.length === 0)
     throw new OpError('NO_TARGET', '수업 대상을 선택해 주세요.')
+  if (draft.mode === 'group' && db.groups.find((g) => g.id === draft.groupId)?.status === 'inactive')
+    throw new OpError('GROUP_INACTIVE', '사용 안 함으로 바꾼 반이에요. 다시 사용으로 바꾼 뒤 일정을 추가해 주세요.')
   if (!/^\d{2}:\d{2}$/.test(draft.start)) throw new OpError('BAD_TIME', '시작 시간을 확인해 주세요.')
   if (!(draft.durationMin > 0)) throw new OpError('BAD_DURATION', '수업 시간을 확인해 주세요.')
   const next = clone(db)
@@ -193,6 +195,78 @@ export function deleteStudent(db: Database, id: string): Database {
     .map((s) => ({ ...s, studentIds: s.studentIds.filter((x) => x !== id) }))
     .filter((s) => s.studentIds.length > 0)
   next.songs = next.songs.map((s) => ({ ...s, audience: { ...s.audience, studentIds: s.audience.studentIds.filter((x) => x !== id) } }))
+  return next
+}
+
+// ───────── 단체반 ─────────
+
+export type GroupInput = Pick<Group, 'name' | 'studentIds' | 'memo'>
+
+function validateGroup(db: Database, input: GroupInput, selfId?: string) {
+  const name = input.name.trim()
+  if (!name) throw new OpError('NO_NAME', '반 이름을 입력해 주세요.')
+  if (db.groups.some((g) => g.id !== selfId && g.name.trim() === name))
+    throw new OpError('DUPLICATE_GROUP', `"${name}"은 이미 있는 반 이름이에요.`)
+  if (!input.studentIds.length) throw new OpError('NO_MEMBERS', '학생을 한 명 이상 선택해 주세요.')
+  if (input.studentIds.some((id) => !db.students.some((s) => s.id === id)))
+    throw new OpError('NOT_FOUND', '명단에 없는 학생이 있어요. 새로고침 후 다시 시도해 주세요.')
+}
+
+const cleanGroup = (i: GroupInput): GroupInput => ({ name: i.name.trim(), studentIds: [...new Set(i.studentIds)], memo: i.memo.trim() })
+
+export function createGroup(db: Database, input: GroupInput): { db: Database; group: Group } {
+  validateGroup(db, input)
+  const next = clone(db)
+  const group: Group = { id: nextIdGen(next.groups.map((g) => g.id), 'g_', 3)(), ...cleanGroup(input), status: 'active' }
+  next.groups.push(group)
+  return { db: next, group }
+}
+
+/** 명단 변경을 반영할 수 있는 일정: 이 반의 미처리 일정 중 오늘 포함 이후 */
+export function futureGroupSessions(db: Database, groupId: string, today: string): Session[] {
+  return db.sessions.filter((s) => s.groupId === groupId && s.state === 'scheduled' && s.date >= today)
+}
+
+/** 이 반 일정에 연결된 수업 기록이 있는지 (있으면 삭제 대신 "사용 안 함") */
+export function groupHasLogs(db: Database, groupId: string): boolean {
+  const ids = new Set(db.sessions.filter((s) => s.groupId === groupId).map((s) => s.id))
+  return db.lessonLogs.some((l) => l.sessionId !== null && ids.has(l.sessionId))
+}
+
+/**
+ * 반 정보·명단 수정. applyToFuture 면 오늘 포함 이후 미처리 일정의 studentIds 를 새 명단으로 바꾼다.
+ * 처리한 일정·지난 일정은 생성 시점 명단 그대로 둔다 (SPEC 4.2).
+ */
+export function updateGroup(db: Database, id: string, input: GroupInput, applyToFuture: boolean, today: string): Database {
+  validateGroup(db, input, id)
+  const next = clone(db)
+  const g = next.groups.find((x) => x.id === id)
+  if (!g) throw new OpError('NOT_FOUND', '반을 찾을 수 없어요.')
+  Object.assign(g, cleanGroup(input))
+  if (applyToFuture) {
+    const ids = new Set(futureGroupSessions(next, id, today).map((s) => s.id))
+    next.sessions = next.sessions.map((s) => (ids.has(s.id) ? { ...s, studentIds: [...g.studentIds] } : s))
+  }
+  return next
+}
+
+export function setGroupStatus(db: Database, id: string, status: GroupStatus): Database {
+  const next = clone(db)
+  const g = next.groups.find((x) => x.id === id)
+  if (!g) throw new OpError('NOT_FOUND', '반을 찾을 수 없어요.')
+  g.status = status
+  return next
+}
+
+/** 기록이 없는 반만 삭제. 그 반의 일정과 레슨곡 공개 대상에서도 뺀다. */
+export function deleteGroup(db: Database, id: string): Database {
+  if (!db.groups.some((g) => g.id === id)) throw new OpError('NOT_FOUND', '반을 찾을 수 없어요.')
+  if (groupHasLogs(db, id))
+    throw new OpError('GROUP_HAS_LOGS', '수업 기록이 있는 반은 삭제할 수 없어요. "사용 안 함"으로 바꿔 주세요.')
+  const next = clone(db)
+  next.groups = next.groups.filter((g) => g.id !== id)
+  next.sessions = next.sessions.filter((s) => s.groupId !== id)
+  next.songs = next.songs.map((s) => ({ ...s, audience: { ...s.audience, groupIds: s.audience.groupIds.filter((g) => g !== id) } }))
   return next
 }
 

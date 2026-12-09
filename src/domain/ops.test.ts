@@ -6,15 +6,20 @@ import {
   addCredit,
   applyAttendance,
   batchSessions,
+  createGroup,
   createSessions,
   createStudent,
+  deleteGroup,
   deleteLog,
   deleteSessions,
   deleteStudent,
+  groupHasLogs,
   pinFromPhones,
   resetAttendance,
   saveLog,
   saveSong,
+  setGroupStatus,
+  updateGroup,
   updateSessions,
   updateSettings,
   type SongInput,
@@ -238,5 +243,70 @@ describe('레슨곡 · 설정', () => {
     const db0 = base()
     const db = updateSettings(db0, { deductRules: { ...db0.settings.deductRules, same_day_cancel: false } })
     expect(counts(db, 's_001').remaining).toBe(counts(db0, 's_001').remaining + 1) // 12/1 당일 취소 1건
+  })
+})
+
+describe('단체반', () => {
+  const TODAY = '2026-12-09'
+  const g = (over: Partial<{ name: string; studentIds: string[]; memo: string }> = {}) => ({
+    name: '평일 저녁반',
+    studentIds: ['s_001', 's_002'],
+    memo: '',
+    ...over,
+  })
+
+  it('추가: 다음 id·active, 이름 중복·빈 명단 거부', () => {
+    const { db, group } = createGroup(base(), g())
+    expect(group).toMatchObject({ id: 'g_002', status: 'active', studentIds: ['s_001', 's_002'] })
+    expect(db.groups).toHaveLength(2)
+    expect(() => createGroup(db, g({ name: ' 토요 합주반 ' }))).toThrow('이미 있는 반 이름')
+    expect(() => createGroup(db, g({ name: '새 반', studentIds: [] }))).toThrow('한 명 이상')
+  })
+
+  it('명단 변경 + 이후 일정 반영: 오늘 포함 이후 미처리 일정만, 처리·지난 일정은 그대로', () => {
+    const db0 = base()
+    // 오늘(12/9) 미처리 합주반 일정 하나 추가 + 미래 일정 하나는 이미 처리된 상태로
+    db0.sessions.push({ ...db0.sessions.find((s) => s.id === 'ses_00005')!, id: 'ses_today', date: TODAY })
+    db0.sessions.find((s) => s.id === 'ses_00006')!.state = 'cancelled'
+    const newRoster = ['s_001', 's_002', 's_003']
+    const after = updateGroup(db0, 'g_001', g({ name: '토요 합주반', studentIds: newRoster }), true, TODAY)
+    const roster = (id: string) => after.sessions.find((s) => s.id === id)!.studentIds
+    expect(roster('ses_today')).toEqual(newRoster) // 오늘 포함
+    expect(roster('ses_00005')).toEqual(newRoster) // 12/19 미처리
+    expect(roster('ses_00007')).toEqual(newRoster)
+    expect(roster('ses_00006')).toEqual(['s_001', 's_003']) // 처리한 일정은 그대로
+    expect(roster('ses_00012')).toEqual(['s_001', 's_003']) // 지난(12/5) 일정 그대로
+    expect(after.groups[0].studentIds).toEqual(newRoster)
+  })
+
+  it('명단 변경 + 반영 안 함: 일정은 모두 그대로', () => {
+    const db0 = base()
+    const after = updateGroup(db0, 'g_001', g({ name: '토요 합주반', studentIds: ['s_001'] }), false, TODAY)
+    expect(after.groups[0].studentIds).toEqual(['s_001'])
+    expect(after.sessions).toEqual(db0.sessions)
+  })
+
+  it('기록이 있는 반은 삭제 거부 → 사용 안 함, 사용 안 함 반으로는 일정 추가 거부', () => {
+    const db0 = base()
+    expect(groupHasLogs(db0, 'g_001')).toBe(true) // 12/5 합주 기록
+    expect(() => deleteGroup(db0, 'g_001')).toThrow('사용 안 함')
+    const off = setGroupStatus(db0, 'g_001', 'inactive')
+    expect(off.groups[0].status).toBe('inactive')
+    expect(() =>
+      createSessions(off, draft({ mode: 'group', groupId: 'g_001', studentIds: [], repeat: { kind: 'none', weekdays: [], end: { type: 'count', count: 1 } } })),
+    ).toThrow('사용 안 함')
+  })
+
+  it('기록이 없는 반 삭제: 그 반 일정·레슨곡 대상에서도 제거', () => {
+    const { db: db1, group } = createGroup(base(), g())
+    const { db: db2 } = createSessions(db1, draft({ mode: 'group', groupId: group.id, studentIds: [], repeat: { kind: 'none', weekdays: [], end: { type: 'count', count: 1 } } }))
+    const { db: db3, id: songId } = saveSong(db2, null, {
+      startDate: '2026-12-14', title: '반 곡', artist: '', body: '', sheets: [], videoUrl: '', pinned: false,
+      audience: { type: 'selected', studentIds: ['s_002'], groupIds: [group.id] },
+    }, NOW)
+    const after = deleteGroup(db3, group.id)
+    expect(after.groups.some((x) => x.id === group.id)).toBe(false)
+    expect(after.sessions.some((s) => s.groupId === group.id)).toBe(false)
+    expect(after.songs.find((s) => s.id === songId)!.audience.groupIds).toEqual([])
   })
 })

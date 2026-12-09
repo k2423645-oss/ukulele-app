@@ -22,7 +22,7 @@ export function SessionFormSheet({ d, init, onClose }: { d: AdminDerived; init: 
   const [target, setTarget] = useState<'students' | 'group'>(init.groupId ? 'group' : 'students')
   const [studentIds, setStudentIds] = useState<string[]>(init.studentIds ?? [])
   const [together, setTogether] = useState<'individual' | 'together'>('individual')
-  const [groupId, setGroupId] = useState<string>(init.groupId ?? d.db.groups[0]?.id ?? '')
+  const [groupId, setGroupId] = useState<string>(init.groupId ?? d.db.groups.find((g) => g.status === 'active')?.id ?? '')
   const [date, setDate] = useState(init.date)
   const [start, setStart] = useState('16:00')
   const [duration, setDuration] = useState(String(d.db.settings.defaultDurationMin))
@@ -37,6 +37,7 @@ export function SessionFormSheet({ d, init, onClose }: { d: AdminDerived; init: 
 
   const isMakeup = !!init.makeupOf
   const selectable = d.db.students.filter((s) => s.status !== 'ended' || studentIds.includes(s.id))
+  const activeGroups = d.db.groups.filter((g) => g.status === 'active')
   const effWeekdays = weekdays.length ? weekdays : date ? [weekdayOf(date)] : []
 
   const draft: SessionDraft = {
@@ -143,16 +144,16 @@ export function SessionFormSheet({ d, init, onClose }: { d: AdminDerived; init: 
             </div>
           )}
         </div>
-      ) : d.db.groups.length ? (
+      ) : activeGroups.length ? (
         <select aria-label="단체반" value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`${inputCls} mt-3`}>
-          {d.db.groups.map((g) => (
+          {activeGroups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name} ({g.studentIds.length}명)
             </option>
           ))}
         </select>
       ) : (
-        <p className="mt-3 text-sm text-sub">등록된 단체반이 없어요.</p>
+        <p className="mt-3 text-sm text-sub">사용 중인 단체반이 없어요. 학생 탭 → 단체반에서 추가할 수 있어요.</p>
       )}
 
       <div className="mt-4 grid grid-cols-2 gap-3">

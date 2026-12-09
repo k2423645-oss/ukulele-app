@@ -2,12 +2,14 @@
 // seed/*.json 으로 시작하고, 변경은 브라우저 localStorage 에 저장한다 (새로고침해도 유지).
 // ⚠️ 여기의 검증은 흉내일 뿐 보안이 아니다. 실제 인증·권한 필터링은 Worker에서 한다 (SPEC 3.3).
 import { hashPin, sameLoginId, verifyPin } from '../domain/auth'
+import { todaySeoul } from '../domain/date'
 import { OpError } from '../domain/errors'
 import { emptyFailState, isLocked, MAX_FAILURES, recordFailure, type FailState } from '../domain/loginLimit'
 import * as ops from '../domain/ops'
 import { buildStudentBootstrap, toStudentView } from '../domain/permissions'
-import type { Database, Profile, Settings, Student, StudentBootstrap } from '../domain/types'
+import type { Database, Group, GroupStatus, Profile, Settings, Student, StudentBootstrap } from '../domain/types'
 import { AuthError, LoginError, type AuthSession, type DataAdapter } from './adapter'
+import { migrate } from './migrate'
 import { seedDatabase } from './seed'
 
 // 프로토타입 전용 관리자 계정. 운영(Worker)에서는 Secret ADMIN_ID / ADMIN_PASSWORD_HASH 를 쓴다.
@@ -26,9 +28,9 @@ function loadDb(): Database {
   try {
     const raw = localStorage.getItem(DB_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as Database
-      // 스키마가 바뀌었으면 저장본을 버리고 seed 로 다시 시작
-      if (parsed.settings?.schemaVersion === seedDatabase().settings.schemaVersion) return parsed
+      // 이전 버전 저장본은 현재 스키마로 올려서 계속 쓴다 (모르는 버전이면 seed 로)
+      const migrated = migrate(JSON.parse(raw) as Database)
+      if (migrated) return migrated
     }
   } catch {
     /* 깨진 저장본 → seed */
@@ -212,6 +214,28 @@ export class MockAdapter implements DataAdapter {
     await write(token, (d) => ops.setStudentPin(d, id, hash, nowIso()))
     writeFail(s.loginId, null) // 잠금도 풀어 준다
     return { pin }
+  }
+
+  async createGroup(token: string, input: ops.GroupInput) {
+    let group!: Group
+    await write(token, (d) => {
+      const r = ops.createGroup(d, input)
+      group = r.group
+      return r.db
+    })
+    return structuredClone(group)
+  }
+
+  async updateGroup(token: string, id: string, input: ops.GroupInput, applyToFuture: boolean) {
+    await write(token, (d) => ops.updateGroup(d, id, input, applyToFuture, todaySeoul()))
+  }
+
+  async setGroupStatus(token: string, id: string, status: GroupStatus) {
+    await write(token, (d) => ops.setGroupStatus(d, id, status))
+  }
+
+  async deleteGroup(token: string, id: string) {
+    await write(token, (d) => ops.deleteGroup(d, id))
   }
 
   async addCredit(token: string, input: Parameters<typeof ops.addCredit>[1]) {

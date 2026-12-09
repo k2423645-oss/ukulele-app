@@ -81,6 +81,7 @@ export default function AdminSchedule() {
           {d.db.groups.map((g) => (
             <option key={g.id} value={`g:${g.id}`}>
               {g.name}
+              {g.status === 'inactive' ? ' (사용 안 함)' : ''}
             </option>
           ))}
         </optgroup>

@@ -174,7 +174,9 @@ export function SongFormSheet({ d, song, onClose }: { d: AdminDerived; song?: So
         </Field>
         {audienceType === 'selected' && (
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="공개할 학생·단체반">
-            {d.db.groups.map((g) => (
+            {d.db.groups
+              .filter((g) => g.status === 'active' || groupIds.includes(g.id))
+              .map((g) => (
               <Chip key={g.id} selected={groupIds.includes(g.id)} onClick={() => toggle(groupIds, setGroupIds, g.id)} color="#561415">
                 {g.name}
               </Chip>

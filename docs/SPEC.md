@@ -156,8 +156,12 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 
 ### 4.2 groups.json (단체반)
 ```jsonc
-{ "id": "g_001", "name": "토요 합주반", "studentIds": ["s_001","s_003"], "memo": "" }
+{ "id": "g_001", "name": "토요 합주반", "studentIds": ["s_001","s_003"], "memo": "",
+  "status": "active" }               // active | inactive("사용 안 함") — schemaVersion 2에서 추가
 ```
+- 명단 변경 시 "이후 일정에도 반영할까요?" → 예: **오늘 포함 이후의 미처리(scheduled) 일정**의 `studentIds`를 새 명단으로 갱신 / 아니오: 그대로. 처리한 일정·지난 일정은 바꾸지 않는다.
+- 수업 기록이 연결된 반은 삭제할 수 없고 "사용 안 함"으로 바꾼다. 사용 안 함인 반은 일정 추가·레슨곡 대상 선택에서 빠지고, 지난 기록·일정에는 이름이 그대로 보인다.
+- 기록이 없는 반을 삭제하면 그 반의 미처리 일정도 함께 삭제하고, 레슨곡 공개 대상에서 뺀다.
 
 ### 4.3 sessions.json (수업 일정 — 1건 = 1회 수업)
 ```jsonc
@@ -225,7 +229,7 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
     "completed": true, "same_day_cancel": true, "advance_cancel": false,
     "no_show": true, "makeup_done": true
   },
-  "schemaVersion": 1
+  "schemaVersion": 2                // 2: groups.status 추가
 }
 ```
 

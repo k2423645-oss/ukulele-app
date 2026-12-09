@@ -1,6 +1,6 @@
-import type { AttendanceEntry, BatchOp, LogInput, SessionPatch, SongInput, StudentInput } from '../domain/ops'
+import type { AttendanceEntry, BatchOp, GroupInput, LogInput, SessionPatch, SongInput, StudentInput } from '../domain/ops'
 import type { Scope, SessionDraft } from '../domain/recurrence'
-import type { Credit, Database, Profile, Role, Session, Settings, Student, StudentBootstrap } from '../domain/types'
+import type { Credit, Database, Group, GroupStatus, Profile, Role, Session, Settings, Student, StudentBootstrap } from '../domain/types'
 
 /** 로그인 세션 (운영에서는 JWT, 목업에서는 가짜 토큰) */
 export interface AuthSession {
@@ -61,6 +61,14 @@ export interface DataAdapter {
   deleteStudent(token: string, id: string): Promise<void>
   /** POST /api/students/:id/reset-pin */
   resetPin(token: string, id: string, mode: 'phone' | 'random'): Promise<{ pin: string }>
+  /** POST /api/groups */
+  createGroup(token: string, input: GroupInput): Promise<Group>
+  /** PATCH /api/groups/:id — applyToFuture: 오늘 포함 이후 미처리 일정 명단도 갱신 (서버 기준 오늘) */
+  updateGroup(token: string, id: string, input: GroupInput, applyToFuture: boolean): Promise<void>
+  /** PATCH /api/groups/:id { status } — 사용 안 함 / 다시 사용 */
+  setGroupStatus(token: string, id: string, status: GroupStatus): Promise<void>
+  /** DELETE /api/groups/:id — 수업 기록이 있으면 거부 */
+  deleteGroup(token: string, id: string): Promise<void>
   /** POST /api/credits */
   addCredit(token: string, input: Omit<Credit, 'id'>): Promise<void>
   /** DELETE /api/credits/:id */
