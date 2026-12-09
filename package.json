@@ -5,18 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:worker": "vite --mode worker-dev",
     "build": "tsc --noEmit && vite build",
     "build:mock": "vite build --mode mock",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:worker": "playwright test -c playwright.worker.config.ts",
-    "worker:dev": "wrangler dev --config worker/wrangler.toml --port 8787 --ip 127.0.0.1",
-    "worker:fake-github": "node worker/dev/fake-github.mjs",
-    "worker:deploy": "wrangler deploy --config worker/wrangler.toml",
-    "hash-password": "node tools/hash-password.mjs"
+    "fake-github": "node tools/fake-github.mjs",
+    "dev:github": "vite --mode github-dev"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
@@ -25,7 +21,6 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261207.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
@@ -36,7 +31,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.172.1"
+    "vitest": "^5.1.2"
   }
 }

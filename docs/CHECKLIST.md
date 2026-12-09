@@ -33,7 +33,7 @@
 - [x] 단체반 관리 (학생 탭 [학생 | 단체반], 추가·수정·명단 편집, 명단 변경 → "이후 일정에도 반영할까요?", 기록 있는 반은 "사용 안 함") — schemaVersion 2 (groups.status)
 - [x] PC(≥1024px) 2단 레이아웃 — 관리자만 (학생 목록 | 상세, 일정 달력 | 날짜별 일정, 홈·설정 2칸, 시트는 가운데 창). 학생 화면은 480px 유지
 
-## 5. Worker
+## 5. Worker — 보관 (2026-12-09 GitHub 전용 모드로 변경, `archive/worker` 브랜치)
 - [x] 인증(JWT HS256, 학생 30일·관리자 12시간) · 관리자 비밀번호 해시(`npm run hash-password`)
 - [x] 로그인 제한(KV): 아이디 5회 → 15분, IP 1시간 30회 → 1시간, 없는 아이디도 같은 응답
 - [x] 권한: 쓰기 API 관리자만(학생 403), 학생 응답은 `buildStudentBootstrap` 필터, 관리자 응답도 비밀번호 해시 제외
@@ -42,5 +42,9 @@
 - [x] 로컬 확인: 가짜 GitHub + `wrangler dev` E2E (완료 기준 1·2·3, 충돌 재시도, CORS)
 - [ ] 실제 Cloudflare·GitHub 에 배포해서 확인 (README "운영 배포 전에 준비할 것" 필요) — CPU 10ms 제한 확인 포함
 
-## 6. 배포
-- [ ] GitHub Actions → Pages, `wrangler deploy`, README 운영 가이드
+## 6. GitHub 전용 모드 (SPEC 2·3·7장)
+- [x] SPEC 2·3·4·7장 개정, Worker 보관
+- [ ] 암호화(PBKDF2 → AES-GCM)·학생 묶음·데이터 형식 v3·변환기
+- [ ] GitHub 어댑터(학생 읽기·관리자 쓰기·충돌 재시도), 처음 설정·데이터 가져오기·토큰 등록·읽기 전용
+- [ ] E2E: 가져오기 → 관리자 저장 → 학생 로그인, 공개 저장소 평문 검사
+- [ ] GitHub Actions → Pages 배포, README 운영 가이드

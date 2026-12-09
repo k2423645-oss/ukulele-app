@@ -50,7 +50,9 @@ npm run dev        # http://localhost:5173
 | `npm run build:mock` | 목업 빌드 → `dist-mock/` (확인용, 배포 금지) |
 | `npm run build` | **운영 빌드** → `dist/`. Worker 모드만 가능, `VITE_API_BASE` 필수. 목업 어댑터·seed·프로토타입 계정은 번들에 들어가지 않음 |
 
-## Worker (API 서버)
+## Worker (API 서버) — 보관됨
+> 2026-12-09 GitHub 전용 모드로 바뀌어 Worker 는 `archive/worker` 브랜치에만 있어요. 아래 내용은 그 브랜치 기준이며, GitHub 전용 모드 안내로 곧 바뀌어요.
+
 구조: `worker/src/index.ts`(라우팅·권한) · `jwt.ts` · `rateLimit.ts`(KV) · `github.ts`(데이터 저장소). 계산·필터 로직은 `src/domain` 을 프론트와 같이 쓴다.
 
 ### 로컬에서 Worker 로 확인 (가짜 데이터, 진짜 토큰 불필요)
