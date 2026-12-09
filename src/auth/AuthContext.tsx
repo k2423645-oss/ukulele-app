@@ -50,8 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (loginId: string, password: string, remember: boolean) => {
     const session = await api.login(loginId, password)
     clearToken()
-    // 로그인 유지: 켜면 localStorage(기간 = 토큰 만료), 끄면 탭을 닫을 때까지만
-    ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, session.token)
+    // 로그인 유지: 켜면 localStorage(기간 = 토큰 만료), 끄면 탭을 닫을 때까지만.
+    // 관리자는 항상 탭을 닫을 때까지만 (로그인 정보에 관리자 키가 들어 있음, SPEC 3.7)
+    ;(remember && session.role !== 'admin' ? localStorage : sessionStorage).setItem(TOKEN_KEY, session.token)
     setState({ status: 'authed', token: session.token, profile: session.profile })
     return session
   }, [])

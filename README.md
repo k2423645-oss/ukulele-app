@@ -1,94 +1,79 @@
-# 우쿨렐레 레슨 앱 — 스타터 키트
+# 우쿨렐레 레슨 앱
 
-Claude Code로 개발을 시작하기 위한 준비물 묶음입니다.
+선생님(관리자 1명)과 학생이 쓰는 모바일 우선 웹앱(PWA). **GitHub 만으로 운영**해요 — 서버·유료 서비스 없음.
+데이터는 공개 저장소에 **브라우저에서 암호화한 파일로만** 올라가요 (`docs/SPEC.md` 2·3·7장).
 
 | 파일 | 내용 |
 |---|---|
 | `CLAUDE.md` | Claude Code가 자동으로 읽는 작업 규칙 |
-| `docs/SPEC.md` | 기능·화면·데이터·API·완료 기준 명세 |
-| `data-template/학생DB_템플릿.xlsx` | 초기 데이터 입력 엑셀 (학생·단체반·수업일정·수업기록·레슨곡) |
-| `tools/xlsx_to_json.py` | 엑셀 → JSON 변환기 (오류 검사 + 비밀번호 해시) |
+| `docs/SPEC.md` | 기능·화면·데이터·암호화·완료 기준 명세 |
+| `docs/CHECKLIST.md` | 단계별 진행 상황 |
+| `data-template/학생DB_템플릿.xlsx` | 초기 데이터 입력 엑셀 (빈 템플릿) |
+| `tools/xlsx_to_json.py` | 엑셀 → JSON 변환기 (오류 검사). **결과는 커밋 금지** |
+| `tools/fake-github.mjs` | 로컬 확인·테스트용 가짜 GitHub |
 | `seed/*.json` | 가짜 샘플 데이터 (화면 개발용) |
-| `public/` | 로고, PWA 아이콘 |
 
-## 시작하는 법
-1. 이 폴더를 원하는 위치(예: `C:\projects\ukulele-app`)에 풀기
-2. 터미널에서 그 폴더로 이동 → `claude` 실행
-3. 첫 지시 예시:
-   > docs/SPEC.md 를 읽고 1단계 체크리스트를 만든 다음, MockAdapter와 seed 데이터로 로그인 → 학생 홈 → 관리자 일정 화면까지 먼저 만들어줘.
-
-## 실제 데이터 넣기
-```bash
-pip install openpyxl
-python tools/xlsx_to_json.py 내가_채운_엑셀.xlsx out/
+## 구조 (GitHub 전용 모드)
 ```
-오류가 나오면 엑셀을 고치고 다시 실행합니다. 성공하면 `out/` 폴더의 JSON을 **비공개 저장소** `ukulele-data/data/` 에 올립니다.
-채운 엑셀과 `out/` 폴더는 공개 저장소에 올리지 마세요.
+ukulele-app  (공개, GitHub Pages)  ← 앱
+ukulele-data (공개)                ← meta.json(개인정보 없음) · admin.enc · students/<id>.enc  (모두 암호문)
+```
+- 학생: 토큰 없이 자기 파일 하나만 내려받아 해독 (아이디 + 비밀번호 4자리)
+- 선생님: `admin.enc` 를 관리자 비밀번호로 해독. 저장은 그 기기에 등록한 GitHub 토큰으로, 바뀐 파일만 한 커밋 (메시지 `update data`)
+- 이전 설계(Cloudflare Worker)는 `archive/worker` 브랜치에 보관
 
-## 준비할 계정 (1단계 후반, Worker 연결 시)
-- GitHub: 공개 저장소 `ukulele-app`, 비공개 저장소 `ukulele-data`
-- GitHub fine-grained 토큰: `ukulele-data` 저장소의 Contents 읽기/쓰기만 허용
-- 악보는 구글드라이브 등에 올리고 링크만 입력 (파일 업로드 기능 없음)
-- Cloudflare 계정 (무료) — Worker 배포용
+### 알아 둘 한계 (SPEC 3.4)
+- 서버가 없어 **로그인 시도 제한이 없어요.** 암호문이 공개돼 있어, 이름을 아는 학생의 4자리 비밀번호는 컴퓨터로 풀릴 수 있어요. 그래서 학생 파일에는 이름·연락처·장소·메모를 넣지 않아요.
+- 레슨곡 내용·코멘트처럼 **선생님이 직접 쓰는 글에 학생 이름을 쓰지 마세요** — 그 글은 학생 파일에 그대로 들어가요.
+- 관리자 비밀번호를 잊으면 데이터를 열 수 없어요. 따로 적어 두세요 (12자 이상 문장형 권장).
 
-## 로컬 실행 (프로토타입, MockAdapter)
+## 운영 시작하기 (직접 준비해 주세요)
+| # | 할 일 |
+|---|---|
+| 1 | GitHub 에 공개 저장소 2개: `ukulele-app`(이 코드), `ukulele-data`(**README 하나로 초기화**, 나머지는 앱이 만듦) |
+| 2 | Fine-grained 토큰: Repository access = `ukulele-data` 만, 권한 **Contents: Read and write** 만, 만료일 설정 |
+| 3 | 앱 빌드 → `dist/` 를 Pages 로 (아래 명령, 6단계 GitHub Actions 로 자동화 예정) |
+| 4 | 엑셀 작성 → `python tools/xlsx_to_json.py 엑셀.xlsx out/` (내 컴퓨터에서만) |
+| 5 | 앱 로그인 화면 → **선생님: 처음 설정하기** → 관리자 아이디·비밀번호·토큰·`out/*.json` 7개 선택 → 암호화해서 올리기 |
+| 6 | `out/` 폴더와 채운 엑셀 지우기 (연락처·학생 비밀번호 원문이 있음) |
+| 7 | 다른 기기에서 저장하려면: 관리자 로그인 → 설정 → **이 기기에서 저장하기** → 토큰 등록 (토큰 없는 기기는 읽기 전용) |
+| 8 | 학생 휴대폰에서 설정 → **이 기기 속도 재기**(관리자 화면)로 로그인 계산 시간 확인 — 1초 안쪽이면 괜찮아요 |
+
+```powershell
+# PowerShell
+$env:VITE_DATA_REPO = "<내 GitHub 아이디>/ukulele-data"; npm run build
+```
+```bash
+# bash
+VITE_DATA_REPO=<내 GitHub 아이디>/ukulele-data npm run build
+```
+
+### 최신 데이터가 학생에게 보이기까지 (SPEC 7.2)
+- 보통 **수 초 이내**: 앱이 GitHub API 로 최신 커밋을 확인하고, 그 커밋으로 고정된 주소에서 파일을 받아요.
+- 같은 인터넷(IP)에서 시간당 60번 넘게 확인하면 GitHub 무인증 한도에 걸려 그 시간 동안은 **최대 약 5분** 늦을 수 있어요 (캐시된 주소로 대신 읽음).
+
+## 로컬 실행
+### 프로토타입 (목업, 가장 빠름)
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 ```
-- 관리자: `admin` / `1234` (프로토타입 전용 — 운영에서는 Worker Secret 사용)
-- 학생 예시: `김하은` / `0001`, `이준호` / `0002`, `이준호2` / `0003` (seed 가짜 데이터, 보호자 번호로 만든 비밀번호 예시 = 이준호2)
-- 관리자 화면에서 바꾼 데이터는 브라우저 localStorage(`mock:db`)에 저장돼 새로고침해도 유지돼요. 학생 계정으로 로그인하면 바뀐 내용이 보여요.
-- 처음 상태로 돌리려면 관리자 **설정 → 샘플 데이터로 초기화**를 눌러요.
-- 로그인 실패 잠금 기록은 localStorage(`mock:loginFail:*`)에 있어요. 관리자가 비밀번호를 재설정하면 함께 풀려요.
+- 관리자: `admin` / `1234` (목업 전용 — 운영 빌드에는 들어가지 않음)
+- 학생 예시: `김하은` / `0001`, `이준호` / `0002`, `이준호2` / `0003` (seed 가짜 데이터, 이준호2 = 보호자 번호로 만든 비밀번호)
+- 바꾼 데이터는 브라우저 localStorage(`mock:db`)에 저장. 처음으로 돌리려면 관리자 **설정 → 샘플 데이터로 초기화**
+
+### GitHub 전용 모드를 로컬에서 (가짜 GitHub, 진짜 토큰 불필요)
+```bash
+npm run fake-github   # 터미널 1: 가짜 GitHub :8788 (빈 저장소, 토큰 fake-dev-token)
+npm run dev:github    # 터미널 2: 앱 http://localhost:5173
+```
+→ 로그인 화면 **선생님: 처음 설정하기** → 토큰 `fake-dev-token`, 파일은 `seed/*.json` 7개 선택.
+가짜 GitHub 는 껐다 켜면 빈 저장소로 돌아가요.
 
 | 명령 | 내용 |
 |---|---|
-| `npm test` | Vitest (src/domain·worker 로직) |
+| `npm test` | Vitest (src/domain 로직·암호화) |
 | `npm run e2e` | Playwright 375px, 목업 모드 (처음 한 번 `npx playwright install chromium`) |
-| `npm run e2e:worker` | Playwright, 가짜 GitHub + `wrangler dev` + Worker 모드 앱 (진짜 토큰 불필요) |
+| `npm run e2e:github` | Playwright, 가짜 GitHub + GitHub 모드 앱: 가져오기 → 저장 → 학생 로그인, 공개 저장소 평문 검사 |
 | `npm run build:mock` | 목업 빌드 → `dist-mock/` (확인용, 배포 금지) |
-| `npm run build` | **운영 빌드** → `dist/`. Worker 모드만 가능, `VITE_API_BASE` 필수. 목업 어댑터·seed·프로토타입 계정은 번들에 들어가지 않음 |
-
-## Worker (API 서버) — 보관됨
-> 2026-12-09 GitHub 전용 모드로 바뀌어 Worker 는 `archive/worker` 브랜치에만 있어요. 아래 내용은 그 브랜치 기준이며, GitHub 전용 모드 안내로 곧 바뀌어요.
-
-구조: `worker/src/index.ts`(라우팅·권한) · `jwt.ts` · `rateLimit.ts`(KV) · `github.ts`(데이터 저장소). 계산·필터 로직은 `src/domain` 을 프론트와 같이 쓴다.
-
-### 로컬에서 Worker 로 확인 (가짜 데이터, 진짜 토큰 불필요)
-1. `worker/.dev.vars.example` 을 `worker/.dev.vars` 로 복사 (이 파일은 커밋되지 않아요)
-2. `npm run hash-password` → 로컬용 비밀번호 입력 → 나온 한 줄을 `.dev.vars` 의 `ADMIN_PASSWORD_HASH` 에
-3. 터미널 3개:
-   ```bash
-   npm run worker:fake-github   # 가짜 GitHub API :8788 (seed 가짜 데이터, 메모리)
-   npm run worker:dev           # wrangler dev :8787
-   npm run dev:worker           # 앱 http://localhost:5173 (Worker 모드)
-   ```
-4. 관리자: `.dev.vars` 의 `ADMIN_ID` + 2번에서 정한 비밀번호 / 학생: `김하은` / `0001` 등
-   - 가짜 GitHub 는 껐다 켜면 seed 로 돌아가요. 저장한 커밋 메시지는 http://127.0.0.1:8788/__test/log
-
-### 운영 배포 전에 준비할 것 (직접 준비해 주세요)
-| # | 준비물 | 어디에 |
-|---|---|---|
-| 1 | 비공개 저장소 `ukulele-data` + `data/*.json` 7개 (엑셀 → `tools/xlsx_to_json.py` 결과) | GitHub |
-| 2 | fine-grained 토큰: `ukulele-data` 하나만, 권한 **Contents: Read and write** 만, 만료일 설정 | `npx wrangler secret put GITHUB_TOKEN --config worker/wrangler.toml` |
-| 3 | Cloudflare 계정 + `npx wrangler login` | 터미널 |
-| 4 | KV 만들기: `npx wrangler kv namespace create LOGIN_LIMIT --config worker/wrangler.toml` → 나온 id | `worker/wrangler.toml` 의 `id` |
-| 5 | 관리자 아이디 | `wrangler secret put ADMIN_ID` |
-| 6 | 관리자 비밀번호(8자 이상): `npm run hash-password` 결과 | `wrangler secret put ADMIN_PASSWORD_HASH` |
-| 7 | JWT 비밀키: 32자 이상 임의 문자열 (예: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) | `wrangler secret put JWT_SECRET` |
-| 8 | `DATA_REPO`(owner/ukulele-data), `ALLOWED_ORIGIN`(https://owner.github.io) | `worker/wrangler.toml` `[vars]` |
-| 9 | 배포: `npm run worker:deploy` → Worker 주소 | 앱 빌드의 `VITE_API_BASE` |
-| 10 | 앱 빌드 (아래 명령) → `dist/` 를 Pages 로 | (6단계 GitHub Actions 에서 자동화 예정) |
-
-```powershell
-# PowerShell
-$env:VITE_API_BASE = "https://ukulele-api.<계정>.workers.dev"; npm run build
-```
-```bash
-# bash
-VITE_API_BASE=https://ukulele-api.<계정>.workers.dev npm run build
-```
-
-- 비밀값은 `wrangler secret put` 을 실행한 뒤 **프롬프트에 붙여 넣기**로 넣어요 (명령줄 인자로 쓰면 셸 기록에 남아요).
-- ⚠️ Cloudflare **무료 플랜은 요청당 CPU 10ms** 제한이 있어요. 로그인·학생 추가·비밀번호 재설정은 PBKDF2 100,000회 계산이라 이 제한을 넘을 수 있어요. 배포 후 로그인이 "Worker exceeded CPU" 류 오류로 실패하면 유료 플랜(Workers Paid)으로 바꾸거나 반복 횟수를 낮추는 변경(schemaVersion 올림)이 필요해요.
+| `npm run build` | **운영 빌드** → `dist/`. GitHub 모드만, `VITE_DATA_REPO` 필수. 목업 어댑터·seed·프로토타입 계정은 번들에 들어가지 않음 |

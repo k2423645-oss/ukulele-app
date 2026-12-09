@@ -7,6 +7,7 @@ import { ErrorState, SectionTitle, SkeletonCards } from '../../../components/ui'
 import { api } from '../../../data'
 import { useAdminAction, useAdminData } from '../../../data/adminHooks'
 import { LOG_STATUS_LABEL } from '../../../domain/counts'
+import { GitHubSection } from './GitHubSection'
 import type { Database, LogStatus } from '../../../domain/types'
 
 const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
@@ -119,11 +120,14 @@ export default function AdminSettings() {
       </div>
 
       <div className="mt-6 lg:mt-0">
+      {api.github && <GitHubSection />}
+
       <SectionTitle>데이터</SectionTitle>
       <Card className="space-y-2">
         <button type="button" className={btn.secondary} onClick={exportJson}>
           백업 내보내기 (JSON)
         </button>
+        <p className="text-xs text-sub">백업 파일에는 연락처·학생 비밀번호 원문이 있어요. 안전한 곳에 보관하고 공유하지 마세요.</p>
         {api.resetSampleData && (
           <>
             <button type="button" className={btn.secondary} onClick={() => setConfirmReset(true)}>

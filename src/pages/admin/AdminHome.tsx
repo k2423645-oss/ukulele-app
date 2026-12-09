@@ -5,7 +5,8 @@ import { btn, Sheet } from '../../components/Sheet'
 import { useIsDesktop } from '../../components/useMediaQuery'
 import { ErrorState, SectionTitle, SkeletonCards } from '../../components/ui'
 import { api } from '../../data'
-import { useAdminAction, useAdminData, useAdminDerived } from '../../data/adminHooks'
+import { Link } from 'react-router-dom'
+import { useAdminAction, useAdminData, useAdminDerived, useCanWrite } from '../../data/adminHooks'
 import { addMonths, formatKoreanDate, todaySeoul, ymOf, type YearMonth } from '../../domain/date'
 import { monthCounts, monthReport, todaysLessons, unprocessedSessions, type MonthKind } from '../../domain/stats'
 import type { Session } from '../../domain/types'
@@ -19,6 +20,7 @@ export default function AdminHome() {
   const run = useAdminAction()
   const sheets = useScheduleSheets(d)
   const isDesktop = useIsDesktop()
+  const canWrite = useCanWrite()
   const [month, setMonth] = useState<YearMonth>(() => ymOf(todaySeoul()))
   const [open, setOpen] = useState<MonthKind | null>(null)
 
@@ -72,6 +74,16 @@ export default function AdminHome() {
   return (
     <div>
       {header}
+      {canWrite.data === false && (
+        <Card className="mb-4 bg-warn/10">
+          <p role="status" className="text-sm leading-relaxed">
+            <strong>이 기기는 읽기 전용이에요.</strong> 볼 수는 있지만 저장은 안 돼요.{' '}
+            <Link to="/admin/settings" className="font-semibold text-brown underline underline-offset-4">
+              설정에서 토큰 등록하기
+            </Link>
+          </p>
+        </Card>
+      )}
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div>
       <Card>

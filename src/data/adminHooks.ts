@@ -9,7 +9,7 @@ import { OpError } from '../domain/errors'
 import type { Database, Group, Student } from '../domain/types'
 import { AuthError } from './adapter'
 
-function useToken() {
+export function useToken() {
   const { state } = useAuth()
   return state.status === 'authed' ? state.token : ''
 }
@@ -57,6 +57,16 @@ export function useAdminAction() {
     },
     [token, qc, toast, logout],
   )
+}
+
+/** 이 기기에서 저장할 수 있는지 (GitHub 전용 모드: 토큰 등록 여부, 목업은 항상 true) */
+export function useCanWrite() {
+  const token = useToken()
+  return useQuery({
+    queryKey: ['canWrite', token],
+    queryFn: async () => (api.github ? api.github.canWrite(token) : true),
+    enabled: !!token,
+  })
 }
 
 /** 관리자 화면 공용 파생 값 */

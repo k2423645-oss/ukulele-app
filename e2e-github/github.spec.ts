@@ -1,0 +1,208 @@
+import { expect, test, type Browser, type Page } from '@playwright/test'
+import { readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { GH } from '../playwright.github.config'
+
+// GitHub 전용 모드 (SPEC 2·3·7장): 가져오기 → 관리자 저장 → 학생 로그인, 공개 저장소 평문 검사
+const SEED = resolve('seed')
+const seedFiles = readdirSync(SEED).filter((f) => f.endsWith('.json')).map((f) => join(SEED, f))
+
+const fake = async <T,>(page: Page, path: string, data?: unknown): Promise<T> =>
+  (await (data === undefined ? page.request.get(`${GH.github}${path}`) : page.request.post(`${GH.github}${path}`, { data }))).json()
+const files = (page: Page) => fake<string[]>(page, '/__test/files')
+const lastChange = (page: Page) => fake<{ changed: string[]; added: string[]; removed: string[] }>(page, '/__test/last-change')
+const toast = (page: Page, text: string | RegExp) => expect(page.getByRole('status').filter({ hasText: text })).toBeVisible({ timeout: 15_000 })
+const tab = (page: Page, name: string) => page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
+
+async function login(page: Page, id: string, pw: string) {
+  await page.goto('/#/login')
+  await page.getByLabel('아이디').fill(id)
+  await page.getByLabel('비밀번호').fill(pw)
+  await page.getByRole('button', { name: '로그인' }).click()
+}
+const logout = (page: Page) => page.getByRole('button', { name: '로그아웃' }).first().click()
+
+/** 처음 설정: 화면에서 관리자 계정·토큰·변환기 결과(seed 가짜 데이터) 입력 → 암호화 업로드 */
+async function setupRepo(page: Page) {
+  await page.goto('/#/login')
+  await expect(page.getByText('아직 처음 설정을 하지 않았어요.')).toBeVisible()
+  await page.getByRole('link', { name: '선생님: 처음 설정하기' }).click()
+  await page.getByLabel('관리자 아이디').fill(GH.adminId)
+  await page.getByLabel(/관리자 비밀번호/).fill(GH.adminPassword)
+  await page.getByLabel('비밀번호 확인').fill(GH.adminPassword)
+  await page.getByLabel('GitHub 토큰').fill(GH.token)
+  await page.getByLabel('변환기 결과 파일 (JSON 7개)').setInputFiles(seedFiles)
+  await expect(page.getByRole('status').filter({ hasText: '학생 3명' })).toBeVisible()
+  await page.getByRole('button', { name: '암호화해서 올리기' }).click()
+  await expect(page.getByText('설정을 마쳤어요.')).toBeVisible({ timeout: 30_000 })
+}
+
+async function openStudent(page: Page, name: RegExp) {
+  await tab(page, '학생')
+  await page.getByRole('list', { name: '학생 목록' }).getByRole('link', { name }).click()
+}
+async function charge(page: Page) {
+  await page.getByRole('button', { name: '+ 충전' }).click()
+  await page.getByRole('dialog', { name: '회차 충전' }).getByRole('button', { name: '+10회 충전' }).click()
+}
+
+test.beforeEach(async ({ page }) => {
+  await fake(page, '/__test/reset', {})
+})
+
+test('전체 흐름: 처음 설정(가져오기) → 관리자 저장(바뀐 파일만) → 학생 로그인(자기 파일만)', async ({ page }) => {
+  await setupRepo(page)
+  const after = await files(page)
+  expect(after.filter((f) => f.startsWith('students/'))).toHaveLength(3)
+  expect(after).toEqual(expect.arrayContaining(['meta.json', 'admin.enc']))
+  expect(after.every((f) => ['README.md', 'meta.json', 'admin.enc'].includes(f) || /^students\/[0-9a-f]{32}\.enc$/.test(f))).toBe(true)
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data'])
+
+  // 관리자 로그인 → 해독한 데이터로 화면
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await expect(page).toHaveURL(/#\/admin$/)
+  await expect(page.getByRole('group', { name: /현황$/ }).getByRole('button', { name: /^레슨 완료/ })).toContainText('2')
+
+  // 이준호 충전 → admin.enc + 이준호 파일만 바뀜 (한 커밋)
+  await openStudent(page, /^이준호 남성/)
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  const ch = await lastChange(page)
+  expect(ch.added).toEqual([])
+  expect(ch.removed).toEqual([])
+  expect(ch.changed).toHaveLength(2)
+  expect(ch.changed).toContain('admin.enc')
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', 'update data'])
+  await logout(page)
+
+  // 학생 이준호: 토큰 없이 자기 파일만 내려받아 최신 잔여(14회) 확인
+  const before = (await fake<string[]>(page, '/__test/requests')).length
+  await login(page, '이준호', '0002')
+  await expect(page).toHaveURL(/#\/student$/)
+  await expect(page.getByRole('heading', { name: '이준호님, 안녕하세요' })).toBeVisible()
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회')
+  for (const name of ['일정', '레슨곡', '내 기록']) await tab(page, name)
+  const reqs = (await fake<string[]>(page, '/__test/requests')).slice(before)
+  const rawPaths = new Set(reqs.filter((r) => r.startsWith('GET /raw/')).map((r) => r.replace(/^GET \/raw\/[^/]+\/[^/]+\/[^/]+\//, '')))
+  expect(rawPaths.has('admin.enc')).toBe(false)
+  expect([...rawPaths].filter((p) => p.startsWith('students/'))).toHaveLength(1)
+  expect(reqs.some((r) => !r.startsWith('GET '))).toBe(false) // 학생은 쓰기 요청 없음
+  await logout(page)
+
+  // 틀린 비밀번호 = 파일이 없음
+  await login(page, '김하은', '9999')
+  await expect(page.getByRole('alert')).toContainText('아이디 또는 비밀번호가 맞지 않아요')
+  await login(page, '김하은', '0001')
+  await expect(page.getByText('수업 횟수', { exact: true }).locator('..')).toContainText('15회')
+})
+
+test('공개 저장소 검사: 모든 커밋·파일에 평문 이름·연락처·코멘트 없음, 커밋 메시지는 "update data"', async ({ page }) => {
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await openStudent(page, /^이준호 남성/)
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+
+  const { blobs, messages } = await fake<{ blobs: { path: string; content: string }[]; messages: string[] }>(page, '/__test/all-blobs')
+  expect(messages.filter((m) => m !== 'Initial commit').every((m) => m === 'update data')).toBe(true)
+  const forbidden = ['김하은', '이준호', '010-0000', '스트로크', '박자를', '작업실', '오버 더 레인보우', '토요 합주반', '"s_001"', 'privateNote', '비공개 메모', GH.adminId, '0001']
+  const data = blobs.filter((b) => b.path !== 'README.md')
+  expect(data.length).toBeGreaterThan(5)
+  for (const b of data) {
+    for (const s of forbidden) expect(b.content, `${b.path} 에 "${s}"`).not.toContain(s)
+    if (b.path.endsWith('.enc')) {
+      // 암호문을 base64 로 풀어도 평문이 보이지 않아야 함 (실수로 인코딩만 하고 올리는 경우 방지)
+      const f = JSON.parse(b.content) as { v: number; alg: string; iv: string; ct: string }
+      expect(f).toMatchObject({ v: 1, alg: 'AES-GCM' })
+      const decoded = Buffer.from(f.ct, 'base64').toString('utf8')
+      for (const s of ['김하은', '이준호', '010-0000', 'students', 'lessonLogs']) expect(decoded, `${b.path} 암호문`).not.toContain(s)
+    }
+  }
+  const meta = JSON.parse(data.find((b) => b.path === 'meta.json')!.content)
+  expect(Object.keys(meta).sort()).toEqual(['adminIdHash', 'format', 'kdf', 'salt'])
+})
+
+test('토큰 없는 기기는 읽기 전용 → 토큰 등록하면 저장', async ({ page, browser }) => {
+  await setupRepo(page)
+  // 다른 기기 (저장된 토큰 없음)
+  const other = await (browser as Browser).newContext({ baseURL: GH.app, viewport: { width: 375, height: 812 } })
+  const p2 = await other.newPage()
+  await login(p2, GH.adminId, GH.adminPassword)
+  await expect(p2).toHaveURL(/#\/admin$/)
+  await expect(p2.getByText('이 기기는 읽기 전용이에요.')).toBeVisible()
+  await openStudent(p2, /^이준호 남성/)
+  await charge(p2)
+  await expect(p2.getByRole('alert').filter({ hasText: '읽기 전용' })).toBeVisible()
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data']) // 저장 안 됨
+  await p2.getByRole('button', { name: '닫기' }).click() // 실패하면 시트는 열린 채로 남아 있음
+
+  await tab(p2, '설정')
+  await p2.getByRole('button', { name: '토큰 등록하기' }).click()
+  await p2.getByLabel('GitHub 토큰', { exact: true }).fill(GH.token)
+  await p2.getByRole('dialog', { name: 'GitHub 토큰 등록' }).getByRole('button', { name: '등록' }).click()
+  await toast(p2, '이 기기에서 저장할 수 있어요')
+  await openStudent(p2, /^이준호 남성/)
+  await charge(p2)
+  await toast(p2, '10회 충전했어요')
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', 'update data'])
+  // 토큰은 이 기기에 암호화해서만 보관
+  const stored = await p2.evaluate(() => localStorage.getItem('gh:deviceToken'))
+  expect(stored).not.toContain(GH.token)
+  await other.close()
+})
+
+test('비밀번호 재설정 → 새 파일로 옮기고 옛 파일 삭제, 종료 학생 파일 삭제', async ({ page }) => {
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await openStudent(page, /김하은/)
+  await page.getByRole('button', { name: '비밀번호' }).click()
+  await page.getByRole('button', { name: '임의 4자리로' }).click()
+  const pinSheet = page.getByRole('dialog', { name: '비밀번호를 알려 주세요' })
+  const pin = (await pinSheet.locator('p[aria-label^="비밀번호"]').innerText()).trim()
+  await pinSheet.getByRole('button', { name: '확인' }).click()
+  const ch = await lastChange(page)
+  expect(ch.changed).toEqual(['admin.enc'])
+  expect(ch.added).toHaveLength(1)
+  expect(ch.removed).toHaveLength(1)
+  // 관리자 화면에서 비밀번호를 다시 볼 수 있음
+  await page.getByRole('button', { name: '보기' }).click()
+  await expect(page.getByRole('main')).toContainText(pin)
+
+  // 이준호2 종료 → 파일 삭제만
+  await openStudent(page, /이준호2/)
+  await page.getByRole('button', { name: '정보 수정' }).click()
+  const sheet = page.getByRole('dialog', { name: '학생 정보 수정' })
+  await sheet.getByRole('radio', { name: '종료' }).click()
+  await sheet.getByRole('button', { name: '저장' }).click()
+  await toast(page, '저장했어요')
+  const ch2 = await lastChange(page)
+  expect(ch2.removed).toHaveLength(1)
+  expect(ch2.added).toEqual([])
+  expect((await files(page)).filter((f) => f.startsWith('students/'))).toHaveLength(2)
+  await logout(page)
+
+  if (pin !== '0001') {
+    await login(page, '김하은', '0001')
+    await expect(page.getByRole('alert')).toContainText('맞지 않아요')
+  }
+  await login(page, '김하은', pin)
+  await expect(page).toHaveURL(/#\/student$/)
+  await logout(page)
+  await login(page, '이준호2', '0003')
+  await expect(page.getByRole('alert')).toContainText('맞지 않아요')
+})
+
+test('충돌: 그사이 다른 커밋이 있어도 최신본에 다시 적용해서 저장', async ({ page }) => {
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await openStudent(page, /^이준호 남성/)
+  await fake(page, '/__test/conflict', { n: 1 })
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', '(다른 곳에서 저장)', 'update data'])
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회')
+})

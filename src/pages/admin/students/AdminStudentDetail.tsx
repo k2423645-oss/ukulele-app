@@ -22,6 +22,7 @@ export default function AdminStudentDetail() {
   const run = useAdminAction()
   const [open, setOpen] = useState<Open>(null)
   const [busy, setBusy] = useState(false)
+  const [showPin, setShowPin] = useState(false)
   const close = () => setOpen(null)
 
   const back = (
@@ -76,6 +77,13 @@ export default function AdminStudentDetail() {
           <dd>{s.phone || '—'}</dd>
           <dt className="text-sub">보호자</dt>
           <dd>{s.guardianPhone || '—'}</dd>
+          <dt className="text-sub">비밀번호</dt>
+          <dd>
+            {showPin ? (s.pin ?? '없음') : '••••'}{' '}
+            <button type="button" onClick={() => setShowPin((v) => !v)} className="ml-1 text-xs font-medium text-brown underline underline-offset-2">
+              {showPin ? '숨기기' : '보기'}
+            </button>
+          </dd>
           {groups.length > 0 && (
             <>
               <dt className="text-sub">단체반</dt>

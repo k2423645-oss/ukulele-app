@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { api } from '../data'
 import { LoginError } from '../data/adapter'
 import { useSettings } from '../data/hooks'
 import { looksLikeAdminId } from '../domain/auth'
@@ -16,6 +17,11 @@ export default function Login() {
   const [rememberTouched, setRememberTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // GitHub 전용 모드: 저장소가 아직 비어 있으면 '처음 설정하기' 안내 (SPEC 7.4)
+  const [setUp, setSetUp] = useState<boolean | null>(null)
+  useEffect(() => {
+    api.github?.isSetUp().then(setSetUp, () => setSetUp(null))
+  }, [])
 
   if (state.status === 'authed') return <Navigate to={homePathFor(state.profile.role)} replace />
 
@@ -109,6 +115,15 @@ export default function Login() {
       </form>
 
       <p className="mt-6 text-center text-sm text-sub">아이디는 이름, 비밀번호는 전화번호 뒤 4자리예요.</p>
+
+      {setUp === false && (
+        <div className="mt-6 rounded-btn bg-bg px-4 py-4 text-center text-sm">
+          <p className="text-text">아직 처음 설정을 하지 않았어요.</p>
+          <Link to="/setup" className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
+            선생님: 처음 설정하기
+          </Link>
+        </div>
+      )}
     </div>
   )
 }

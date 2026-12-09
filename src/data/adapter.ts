@@ -21,6 +21,28 @@ export class LoginError extends Error {
   }
 }
 
+/** 변환기 결과 JSON 7개 (파일 이름 → 내용) */
+export type ImportFiles = Partial<Record<'students' | 'groups' | 'sessions' | 'lessonLogs' | 'credits' | 'songs' | 'settings', unknown>>
+
+/** GitHub 전용 모드에만 있는 기능 (SPEC 3.6·7.4). 목업에는 없다 */
+export interface GitHubFeatures {
+  /** 데이터 저장소에 meta.json 이 있는지 */
+  isSetUp(): Promise<boolean>
+  /** 처음 설정: meta.json·admin.enc·학생 파일을 만들어 한 커밋으로 올리고, 이 기기에 토큰 저장 */
+  setup(
+    input: { adminId: string; password: string; githubToken: string; files: ImportFiles },
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ students: number }>
+  /** 데이터 전체 바꿔 넣기 (관리자) */
+  importData(token: string, files: ImportFiles, onProgress?: (done: number, total: number) => void): Promise<{ students: number }>
+  /** 이 기기에서 저장할 수 있는지 (토큰 등록 여부) */
+  canWrite(token: string): Promise<boolean>
+  registerDeviceToken(token: string, githubToken: string): Promise<void>
+  forgetDeviceToken(): void
+  /** 저장소의 PBKDF2 반복 횟수 */
+  kdfIterations(): Promise<number>
+}
+
 /** 401 — 로그인 화면으로 보내야 하는 오류 */
 export class AuthError extends Error {}
 
@@ -84,6 +106,8 @@ export interface DataAdapter {
   deleteSong(token: string, id: string): Promise<void>
   /** PATCH /api/settings */
   updateSettings(token: string, patch: Partial<Settings>): Promise<void>
+  /** GitHub 전용 모드 기능 (운영에만) */
+  github?: GitHubFeatures
   /** 목업 전용: 샘플 데이터로 초기화 (운영에는 없음) */
   resetSampleData?(token: string): Promise<void>
 }

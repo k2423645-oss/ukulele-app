@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { RequireRole, RoleRedirect } from './auth/RequireRole'
 import Login from './pages/Login'
+import Setup from './pages/Setup'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminHome from './pages/admin/AdminHome'
 import AdminSettings from './pages/admin/settings/AdminSettings'
@@ -20,6 +21,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/setup" element={<Setup />} />
 
         <Route element={<RequireRole role="student" />}>
           <Route path="/student" element={<StudentLayout />}>

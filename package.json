@@ -12,7 +12,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "fake-github": "node tools/fake-github.mjs",
-    "dev:github": "vite --mode github-dev"
+    "dev:github": "vite --mode github-dev",
+    "e2e:github": "playwright test -c playwright.github.config.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
