@@ -1,9 +1,13 @@
 // 저장된 데이터 스키마 올리기 (settings.schemaVersion). Worker도 data/*.json 을 읽을 때 같은 함수를 쓴다.
+import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings'
 import type { Database, Group } from '../domain/types'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = DEFAULT_SETTINGS.schemaVersion
 
-/** 이전 버전 데이터를 현재 버전으로. 모르는(더 새) 버전이면 null */
+/**
+ * 이전 버전 데이터를 현재 버전으로. 모르는(더 새) 버전이면 null.
+ * 버전과 상관없이 설정에 빠진 항목(예: 변환기 결과의 labels)은 기본값으로 채운다.
+ */
 export function migrate(raw: Database): Database | null {
   const db = structuredClone(raw)
   let v = db.settings?.schemaVersion ?? 1
@@ -13,6 +17,6 @@ export function migrate(raw: Database): Database | null {
     db.groups = db.groups.map((g) => ({ ...g, status: (g as Partial<Group>).status ?? 'active' }))
     v = 2
   }
-  db.settings = { ...db.settings, schemaVersion: v }
+  db.settings = { ...normalizeSettings(db.settings), schemaVersion: v }
   return db
 }

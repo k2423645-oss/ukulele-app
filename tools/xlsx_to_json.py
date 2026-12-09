@@ -17,16 +17,25 @@ import os
 import re
 import secrets
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 try:
     import openpyxl
 except ImportError:
     sys.exit("openpyxl이 필요합니다: pip install openpyxl")
 
+# 출력이 파이프·파일로 갈 때 Windows 기본 인코딩(cp949)에서 멈추지 않도록 (표현 못 하는 글자는 ?)
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace")
+    except AttributeError:
+        pass
+
 PBKDF2_ITER = 100_000
 DEFAULT_DURATION = 50
 DEFAULT_REPEAT_WEEKS = 8
+MAX_REPEAT_WEEKS = 26  # SPEC 4.3: 반복은 최대 26주(반년)
+SEOUL = timezone(timedelta(hours=9))  # 날짜·시각은 Asia/Seoul 고정
 
 STATUS_MAP = {
     "수업 완료": "completed",
@@ -59,7 +68,7 @@ def s(v):
 
 def rows(wb, name):
     if name not in wb.sheetnames:
-        warnings.append(f"[경고] '{name}' 시트가 없습니다 — 건너뜀")
+        warnings.append(f"[경고] '{name}' 시트가 없습니다 - 건너뜀")
         return []
     ws = wb[name]
     header = [s(c.value) for c in ws[1]]
@@ -150,7 +159,7 @@ def main():
         sys.exit(__doc__)
     src, outdir = args
     wb = openpyxl.load_workbook(src, data_only=True)
-    now = datetime.now().isoformat(timespec="seconds")
+    now = datetime.now(SEOUL).isoformat(timespec="seconds")
 
     # ---------- 학생 ----------
     students, by_key = [], {}
@@ -210,7 +219,7 @@ def main():
         if key in by_key:
             return by_key[key]
         if name_count.get(key, 0) > 1:
-            err(sheet, row, f"'{key}'은(는) 동명이인입니다 — 로그인ID로 적어 주세요")
+            err(sheet, row, f"'{key}'은(는) 동명이인입니다. 로그인ID로 적어 주세요")
         else:
             err(sheet, row, f"학생 '{key}'을(를) [학생] 시트에서 찾을 수 없습니다")
         return None
@@ -278,6 +287,10 @@ def main():
             if last < first:
                 err("수업일정", row, "반복 종료일이 시작 날짜보다 빠릅니다")
                 continue
+            limit = first + timedelta(weeks=MAX_REPEAT_WEEKS) - timedelta(days=1)
+            if last > limit:
+                warn("수업일정", row, f"반복은 최대 {MAX_REPEAT_WEEKS}주까지라 {limit.isoformat()}까지만 만듭니다")
+                last = limit
             dates, cur = [], first
             while cur <= last:
                 dates.append(cur.isoformat())
@@ -342,6 +355,9 @@ def main():
             if not re.match(r"^https://", url):
                 err("레슨곡", row, f"'악보 링크'는 https:// 로 시작해야 합니다: {url}")
             sheets.append({"url": url, "name": "악보"})
+        video = r.get("참고 영상", "")
+        if video and not re.match(r"^https://", video):
+            err("레슨곡", row, f"'참고 영상'은 https:// 로 시작해야 합니다: {video}")
         songs.append({
             "id": f"song_{i:03d}",
             "startDate": parse_date(r.get("적용 시작일", ""), "레슨곡", row, "적용 시작일"),
@@ -349,13 +365,14 @@ def main():
             "artist": r.get("아티스트", ""),
             "body": r.get("내용", ""),
             "sheets": sheets,
-            "videoUrl": r.get("참고 영상", ""),
+            "videoUrl": video,
             "audience": audience,
             "createdAt": now,
         })
 
     settings = {
         "appName": "KIMSISO Ukulele",
+        "labels": {"songs": "레슨곡"},
         "timezone": "Asia/Seoul",
         "defaultDurationMin": DEFAULT_DURATION,
         "lowRemainingThreshold": 1,
@@ -376,7 +393,7 @@ def main():
         print(m)
     print(f"\n학생 {len(students)} · 단체반 {len(groups)} · 수업일정 {len(sessions)} · 수업기록 {len(logs)} · 레슨곡 {len(songs)}")
     if errors:
-        print(f"오류 {len(errors)}건 — 파일을 쓰지 않았습니다. 엑셀을 고친 뒤 다시 실행하세요.")
+        print(f"오류 {len(errors)}건: 파일을 쓰지 않았습니다. 엑셀을 고친 뒤 다시 실행하세요.")
         sys.exit(1)
 
     os.makedirs(outdir, exist_ok=True)
