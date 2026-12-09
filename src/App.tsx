@@ -3,7 +3,9 @@ import { RequireRole, RoleRedirect } from './auth/RequireRole'
 import Login from './pages/Login'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminHome from './pages/admin/AdminHome'
-import { AdminSettings, AdminSongs, AdminStudents } from './pages/admin/AdminPages'
+import { AdminSettings, AdminSongs } from './pages/admin/AdminPages'
+import AdminStudentDetail from './pages/admin/students/AdminStudentDetail'
+import AdminStudents from './pages/admin/students/AdminStudents'
 import AdminSchedule from './pages/admin/schedule/AdminSchedule'
 import StudentHome from './pages/student/StudentHome'
 import StudentLayout from './pages/student/StudentLayout'
@@ -33,6 +35,7 @@ export default function App() {
             <Route index element={<AdminHome />} />
             <Route path="schedule" element={<AdminSchedule />} />
             <Route path="students" element={<AdminStudents />} />
+            <Route path="students/:id" element={<AdminStudentDetail />} />
             <Route path="songs" element={<AdminSongs />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
