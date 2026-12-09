@@ -28,3 +28,6 @@ body {
   -webkit-tap-highlight-color: transparent;
   word-break: keep-all;
 }
+
+/* 두 칸 그리드 안의 입력 필드는 위 여백 없이 나란히 */
+.grid > .field { margin-top: 0; }

@@ -17,7 +17,7 @@ export function Field({
   htmlFor?: string
 }) {
   return (
-    <div className="mt-4 first:mt-0">
+    <div className="field mt-4 first:mt-0">
       <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-sub">
         {label}
       </label>
