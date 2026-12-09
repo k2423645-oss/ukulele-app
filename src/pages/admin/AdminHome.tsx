@@ -58,6 +58,8 @@ export default function AdminHome() {
   return (
     <div>
       {header}
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div>
       <Card>
         <h2 className="text-[15px] font-bold">{month}월 현황</h2>
         <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -89,6 +91,9 @@ export default function AdminHome() {
         </>
       )}
 
+      </div>
+
+      <div className="mt-6 lg:mt-0">
       <SectionTitle>
         오늘의 레슨{' '}
         <span className="text-sub">
@@ -104,6 +109,8 @@ export default function AdminHome() {
       ) : (
         <Card className="text-sm text-sub">오늘은 수업이 없어요.</Card>
       )}
+      </div>
+      </div>
 
       <Fab label="일정 추가" onClick={() => sheets.add({ date: d.today })} />
       {sheets.element}

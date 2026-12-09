@@ -28,7 +28,7 @@ export default function AdminSongs() {
     <div>
       <h1 className="sr-only">{label}</h1>
       {list.length ? (
-        <ul className="space-y-2" aria-label={`${label} 목록`}>
+        <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0" aria-label={`${label} 목록`}>
           {list.map((s) => (
             <li key={s.id}>
               <button type="button" onClick={() => setOpen({ song: s, key: Date.now() })} className="flex w-full items-center gap-3 rounded-card bg-card p-4 text-left">

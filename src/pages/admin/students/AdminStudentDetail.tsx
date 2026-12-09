@@ -25,7 +25,7 @@ export default function AdminStudentDetail() {
   const close = () => setOpen(null)
 
   const back = (
-    <Link to="/admin/students" className="mb-2 inline-flex min-h-11 items-center text-sm text-sub">
+    <Link to="/admin/students" className="mb-2 inline-flex min-h-11 items-center text-sm text-sub lg:hidden">
       ‹ 학생
     </Link>
   )

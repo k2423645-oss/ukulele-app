@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../../../components/Card'
 import { Fab } from '../../../components/Fab'
+import { btn } from '../../../components/Sheet'
 import { Chip, inputCls, Segmented } from '../../../components/form'
 import { Badge, EmptyState, ErrorState, SkeletonCards, type Tone } from '../../../components/ui'
 import { useAdminData, useAdminDerived, type AdminDerived } from '../../../data/adminHooks'
@@ -26,14 +27,15 @@ const FILTERS: { value: Filter; label: string }[] = [
 export default function AdminStudents() {
   const q = useAdminData()
   const d = useAdminDerived(q.data)
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
   const view = params.get('view') === 'groups' ? 'groups' : 'students'
 
   const toggle = (
     <Segmented
       label="학생 탭 보기"
       value={view}
-      onChange={(v) => setParams(v === 'groups' ? { view: 'groups' } : {}, { replace: true })}
+      onChange={(v) => navigate(v === 'groups' ? '/admin/students?view=groups' : '/admin/students', { replace: true })}
       options={[
         { value: 'students', label: '학생' },
         { value: 'groups', label: '단체반' },
@@ -83,7 +85,7 @@ function StudentsView({ d }: { d: AdminDerived }) {
         onChange={(e) => setQuery(e.target.value)}
         className={`${inputCls} bg-card`}
       />
-      <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="학생 필터">
+      <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="학생 필터">
         {FILTERS.map((f) => (
           <Chip key={f.value} selected={filter === f.value} onClick={() => setFilter(f.value)}>
             {f.label}
@@ -91,7 +93,13 @@ function StudentsView({ d }: { d: AdminDerived }) {
         ))}
       </div>
 
-      <p className="mb-2 mt-4 px-1 text-sm text-sub">{list.length}명</p>
+      <div className="mb-2 mt-4 flex items-center justify-between px-1">
+        <p className="text-sm text-sub">{list.length}명</p>
+        {/* PC: 오른쪽 상세 칸을 가리지 않도록 + 버튼 대신 목록 위 버튼 */}
+        <button type="button" className={`${btn.smallPrimary} hidden lg:inline-flex lg:items-center`} onClick={() => setAdding(true)}>
+          + 학생 추가
+        </button>
+      </div>
       {list.length ? (
         <ul className="space-y-2" aria-label="학생 목록">
           {list.map((s) => {
@@ -99,7 +107,10 @@ function StudentsView({ d }: { d: AdminDerived }) {
             const low = s.status !== 'ended' && d.isLow(s.id)
             return (
               <li key={s.id}>
-                <Link to={`/admin/students/${s.id}`} className="block rounded-card bg-card p-4">
+                <NavLink
+                  to={`/admin/students/${s.id}`}
+                  className={({ isActive }) => `block rounded-card bg-card p-4 ${isActive ? 'ring-2 ring-primary' : ''}`}
+                >
                   <div className="flex items-center gap-2">
                     <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: studentColor(s) }} />
                     <span className="font-bold">{s.name}</span>
@@ -115,7 +126,7 @@ function StudentsView({ d }: { d: AdminDerived }) {
                     수업 {c.lessonCount}회 · 충전 {c.charged}회 · 사용 {c.used}회 ·{' '}
                     <strong className={c.remaining < 0 ? 'text-primary' : ''}>잔여 {c.remaining}회</strong>
                   </p>
-                </Link>
+                </NavLink>
               </li>
             )
           })}
@@ -126,7 +137,9 @@ function StudentsView({ d }: { d: AdminDerived }) {
         <EmptyState>아직 학생이 없어요. + 버튼으로 추가해 주세요.</EmptyState>
       )}
 
-      <Fab label="학생 추가" onClick={() => setAdding(true)} />
+      <div className="lg:hidden">
+        <Fab label="학생 추가" onClick={() => setAdding(true)} />
+      </div>
       {adding && <StudentFormSheet d={d} onClose={() => setAdding(false)} onCreated={(s, pin) => setCreated({ s, pin })} />}
       {created && <PinResultSheet name={created.s.name} pin={created.pin} onClose={() => setCreated(null)} />}
     </div>

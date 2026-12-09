@@ -91,6 +91,8 @@ export default function AdminSettings() {
   return (
     <div>
       <h1 className="sr-only">설정</h1>
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div>
       <SectionTitle>기본</SectionTitle>
       {/* key: 초기화·다른 기기 변경 후 폼 값을 새로 맞춤 */}
       <GeneralForm key={JSON.stringify(db.settings)} db={db} />
@@ -112,6 +114,9 @@ export default function AdminSettings() {
         <p className="mt-2 text-xs text-sub">단체 수업도 학생마다 1회씩 같은 규칙으로 차감해요.</p>
       </Card>
 
+      </div>
+
+      <div className="mt-6 lg:mt-0">
       <SectionTitle>데이터</SectionTitle>
       <Card className="space-y-2">
         <button type="button" className={btn.secondary} onClick={exportJson}>
@@ -133,6 +138,8 @@ export default function AdminSettings() {
           로그아웃
         </button>
       </Card>
+      </div>
+      </div>
 
       <ConfirmSheet
         open={confirmReset}

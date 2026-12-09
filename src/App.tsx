@@ -6,7 +6,7 @@ import AdminHome from './pages/admin/AdminHome'
 import AdminSettings from './pages/admin/settings/AdminSettings'
 import AdminSongs from './pages/admin/songs/AdminSongs'
 import AdminStudentDetail from './pages/admin/students/AdminStudentDetail'
-import AdminStudents from './pages/admin/students/AdminStudents'
+import AdminStudentsLayout, { StudentDetailEmpty } from './pages/admin/students/AdminStudentsLayout'
 import AdminSchedule from './pages/admin/schedule/AdminSchedule'
 import StudentHome from './pages/student/StudentHome'
 import StudentLayout from './pages/student/StudentLayout'
@@ -35,8 +35,10 @@ export default function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminHome />} />
             <Route path="schedule" element={<AdminSchedule />} />
-            <Route path="students" element={<AdminStudents />} />
-            <Route path="students/:id" element={<AdminStudentDetail />} />
+            <Route path="students" element={<AdminStudentsLayout />}>
+              <Route index element={<StudentDetailEmpty />} />
+              <Route path=":id" element={<AdminStudentDetail />} />
+            </Route>
             <Route path="songs" element={<AdminSongs />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>

@@ -7,7 +7,7 @@ export function Fab({ label, onClick }: { label: string; onClick: () => void }) 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="fixed bottom-24 right-[max(20px,calc(50vw-220px))] z-20 flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 active:scale-95"
+      className="fixed bottom-24 right-[max(20px,calc(50vw-220px))] lg:right-[max(20px,calc(50vw-580px))] z-20 flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 active:scale-95"
     >
       <PlusIcon />
     </button>

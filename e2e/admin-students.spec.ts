@@ -139,7 +139,8 @@ test('비밀번호 재설정 → 새 비밀번호로 로그인, 종료 처리 �
   await expect(del).toContainText('수업 기록이 2건 있어요')
   await del.getByRole('button', { name: '종료 처리' }).click()
   await toast(page, '종료 처리했어요')
-  await expect(page.getByRole('main').getByText('종료', { exact: true })).toBeVisible()
+  // 상세 화면엔 숨김 상태의 목록(필터 칩 "종료" 등)도 DOM에 있으므로 보이는 것만
+  await expect(page.getByRole('main').getByText('종료', { exact: true }).filter({ visible: true })).toBeVisible()
   await page.getByRole('button', { name: '로그아웃' }).click()
 
   await page.getByLabel('아이디').fill('이준호2')

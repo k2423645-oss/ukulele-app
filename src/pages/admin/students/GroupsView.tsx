@@ -15,7 +15,7 @@ export function GroupsView({ d }: { d: AdminDerived }) {
     <div>
       <p className="mb-2 mt-4 px-1 text-sm text-sub">{list.length}개 반</p>
       {list.length ? (
-        <ul className="space-y-2" aria-label="단체반 목록">
+        <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0" aria-label="단체반 목록">
           {list.map((g) => {
             const upcoming = futureGroupSessions(d.db, g.id, d.today).length
             return (

@@ -34,7 +34,7 @@ export function Sheet({
   }, [open, onClose])
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
       <div
         ref={panel}
@@ -42,7 +42,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col rounded-t-[24px] bg-card outline-none"
+        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col rounded-t-[24px] bg-card outline-none lg:max-h-[85dvh] lg:max-w-[520px] lg:rounded-[24px] lg:shadow-2xl"
       >
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 id={titleId} className="text-lg font-bold">

@@ -12,11 +12,13 @@ export interface TabItem {
 /**
  * 공통 화면 틀: 상단 헤더(로고+앱 이름) · 본문 · 하단 탭바.
  * 모바일 375px 기준, 최대 480px 중앙 정렬 (SPEC 5.0).
+ * wide: 관리자 화면 — PC(≥1024px)에서 1200px 까지 넓혀 2단 배치
  */
-export function AppShell({ appName, tabs }: { appName: string; tabs: TabItem[] }) {
+export function AppShell({ appName, tabs, wide = false }: { appName: string; tabs: TabItem[]; wide?: boolean }) {
   const { logout } = useAuth()
+  const width = wide ? 'max-w-[480px] lg:max-w-[1200px]' : 'max-w-[480px]'
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col bg-bg">
+    <div className={`mx-auto flex min-h-dvh ${width} flex-col bg-bg`}>
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between bg-bg/90 px-5 backdrop-blur">
         <div className="flex items-center gap-2">
           <img src="./logo.png" alt="" className="size-8 object-contain" />
@@ -32,7 +34,7 @@ export function AppShell({ appName, tabs }: { appName: string; tabs: TabItem[] }
       </main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-[480px] border-t border-black/5 bg-card pb-[env(safe-area-inset-bottom)]"
+        className={`fixed inset-x-0 bottom-0 z-10 mx-auto ${width} border-t border-black/5 bg-card pb-[env(safe-area-inset-bottom)]`}
         aria-label="주요 메뉴"
       >
         <ul className="flex">

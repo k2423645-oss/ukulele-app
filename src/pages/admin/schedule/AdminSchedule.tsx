@@ -75,6 +75,8 @@ export default function AdminSchedule() {
   return (
     <div>
       <h1 className="sr-only">일정</h1>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6">
+      <div>
       <select aria-label="일정 필터" value={filter} onChange={(e) => setFilter(e.target.value)} className={`${inputCls} mb-3 bg-card`}>
         <option value="all">전체 일정</option>
         <optgroup label="단체반">
@@ -98,7 +100,9 @@ export default function AdminSchedule() {
       <Card className="px-2 pb-2">
         <AdminCalendar d={d} month={month} onMonthChange={setMonth} selected={selected} onSelect={setSelected} byDate={byDate} />
       </Card>
+      </div>
 
+      <div className="mt-6 lg:mt-0">
       <SectionTitle
         action={
           ofDay.length > 0 && (
@@ -143,10 +147,12 @@ export default function AdminSchedule() {
         <Card className="text-sm text-sub">이 날은 일정이 없어요. + 버튼으로 추가할 수 있어요.</Card>
       )}
       {!selecting && ofDay.length > 0 && <p className="mt-2 px-1 text-xs text-sub">일정을 길게 누르면 여러 개를 한 번에 바꿀 수 있어요.</p>}
+      </div>
+      </div>
 
       {selecting && <div aria-hidden className="h-24" />}
       {selecting ? (
-        <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] border-t border-black/5 bg-card px-4 py-3">
+        <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] border-t lg:max-w-[1200px] border-black/5 bg-card px-4 py-3">
           <p className="mb-2 text-sm font-semibold" aria-live="polite">
             {picked.size}개 선택
           </p>
