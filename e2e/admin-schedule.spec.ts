@@ -9,11 +9,8 @@ const dayList = (page: Page) => page.getByRole('list', { name: '선택한 날 �
 
 test('관리자 홈: 이번 달 집계 · 오늘의 레슨 · 바로 완료', async ({ page }) => {
   await admin(page, '2026-12-10T18:00:00+09:00')
-  const stats = page.locator('dl')
-  await expect(stats).toContainText('신규 등록0')
-  await expect(stats).toContainText('레슨 회원2')
-  await expect(stats).toContainText('레슨 완료2')
-  await expect(stats).toContainText('취소1')
+  const stats = page.getByRole('group', { name: '12월 현황' })
+  await expect(stats.getByRole('button')).toHaveText(['신규 등록0', '레슨 회원2', '레슨 완료2', '취소2']) // 취소 = 당일·사전 취소 + 결석
   await expect(page.getByRole('heading', { name: /오늘의 레슨 0\/1 완료/ })).toBeVisible()
   const lesson = page.getByRole('list', { name: '오늘의 레슨' }).getByRole('listitem')
   await expect(lesson).toContainText('김하은')

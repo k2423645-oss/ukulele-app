@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import { Card } from '../../components/Card'
 import { Fab } from '../../components/Fab'
-import { btn } from '../../components/Sheet'
+import { btn, Sheet } from '../../components/Sheet'
+import { useIsDesktop } from '../../components/useMediaQuery'
 import { ErrorState, SectionTitle, SkeletonCards } from '../../components/ui'
 import { api } from '../../data'
 import { useAdminAction, useAdminData, useAdminDerived } from '../../data/adminHooks'
-import { formatKoreanDate, todaySeoul } from '../../domain/date'
-import { monthStats, todaysLessons, unprocessedSessions } from '../../domain/stats'
+import { addMonths, formatKoreanDate, todaySeoul, ymOf, type YearMonth } from '../../domain/date'
+import { monthCounts, monthReport, todaysLessons, unprocessedSessions, type MonthKind } from '../../domain/stats'
 import type { Session } from '../../domain/types'
+import { MONTH_KIND, MonthDetail } from './home/MonthDetail'
 import { AdminSessionCard } from './schedule/sessionUi'
 import { useScheduleSheets } from './schedule/useScheduleSheets'
 
@@ -15,6 +18,9 @@ export default function AdminHome() {
   const d = useAdminDerived(q.data)
   const run = useAdminAction()
   const sheets = useScheduleSheets(d)
+  const isDesktop = useIsDesktop()
+  const [month, setMonth] = useState<YearMonth>(() => ymOf(todaySeoul()))
+  const [open, setOpen] = useState<MonthKind | null>(null)
 
   const header = (
     <div className="pb-4 pt-2">
@@ -25,10 +31,18 @@ export default function AdminHome() {
   if (q.isPending) return (<div>{header}<SkeletonCards count={3} /></div>)
   if (q.isError || !d) return (<div>{header}<ErrorState onRetry={() => q.refetch()} /></div>)
 
-  const stats = monthStats(d.db, d.today)
   const today = todaysLessons(d.db.sessions, d.today)
   const pending = unprocessedSessions(d.db.sessions, d.now).filter((s) => s.date < d.today || !today.list.includes(s))
-  const month = Number(d.today.slice(5, 7))
+  // 월간 현황: 숫자와 목록이 같은 계산(monthReport)에서 나온다
+  const ym = `${month.year}-${String(month.month).padStart(2, '0')}`
+  const report = monthReport(d.db, ym)
+  const counts = monthCounts(report)
+  const thisYear = Number(d.today.slice(0, 4))
+  const monthLabel = month.year === thisYear ? `${month.month}월` : `${month.year}년 ${month.month}월`
+  const isThisMonth = ym === d.today.slice(0, 7)
+  const monthWord = isThisMonth ? '이번 달' : monthLabel
+  const detailTitle = open ? `${monthLabel} ${MONTH_KIND[open].label} ${counts[open]}${MONTH_KIND[open].unit}` : ''
+  const detail = open && <MonthDetail kind={open} report={report} monthWord={monthWord} />
 
   // 개인 수업은 바로 "수업 완료", 단체는 시트에서 학생별로
   const complete = (s: Session) =>
@@ -61,20 +75,33 @@ export default function AdminHome() {
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div>
       <Card>
-        <h2 className="text-[15px] font-bold">{month}월 현황</h2>
-        <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
-          {[
-            ['신규 등록', stats.newStudents],
-            ['레슨 회원', stats.activeStudents],
-            ['레슨 완료', stats.completed],
-            ['취소', stats.cancelled],
-          ].map(([label, n]) => (
-            <div key={label} className="rounded-2xl bg-bg py-3">
-              <dt className="text-xs text-sub">{label}</dt>
-              <dd className="mt-1 text-xl font-bold">{n}</dd>
-            </div>
+        <div className="-mx-2 -mt-2 flex items-center justify-between">
+          <button type="button" aria-label="이전 달 현황" onClick={() => setMonth((m) => addMonths(m, -1))} className="flex size-11 items-center justify-center rounded-full text-xl text-sub">
+            ‹
+          </button>
+          <h2 className="text-[15px] font-bold" aria-live="polite">
+            {monthLabel} 현황
+          </h2>
+          <button type="button" aria-label="다음 달 현황" onClick={() => setMonth((m) => addMonths(m, 1))} className="flex size-11 items-center justify-center rounded-full text-xl text-sub">
+            ›
+          </button>
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-2 text-center" role="group" aria-label={`${monthLabel} 현황`}>
+          {(Object.keys(MONTH_KIND) as MonthKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setOpen(k)}
+              aria-pressed={isDesktop ? open === k : undefined}
+              aria-haspopup={isDesktop ? undefined : 'dialog'}
+              className={`rounded-2xl py-3 active:brightness-95 ${open === k && isDesktop ? 'bg-primary-soft ring-2 ring-primary' : 'bg-bg'}`}
+            >
+              <span className="block text-xs text-sub">{MONTH_KIND[k].label}</span>
+              <span className="mt-1 block text-xl font-bold">{counts[k]}</span>
+            </button>
           ))}
-        </dl>
+        </div>
+        <p className="mt-2 text-center text-xs text-sub">숫자를 누르면 목록을 볼 수 있어요.</p>
       </Card>
 
       {pending.length > 0 && (
@@ -94,6 +121,19 @@ export default function AdminHome() {
       </div>
 
       <div className="mt-6 lg:mt-0">
+      {isDesktop && open ? (
+        // PC: 오른쪽 칸에 월간 현황 상세 (닫으면 오늘의 레슨)
+        <Card>
+          <div className="-mr-2 -mt-2 mb-1 flex items-center justify-between">
+            <h2 className="text-lg font-bold">{detailTitle}</h2>
+            <button type="button" onClick={() => setOpen(null)} aria-label="목록 닫기" className="flex size-11 items-center justify-center text-2xl text-sub">
+              ×
+            </button>
+          </div>
+          {detail}
+        </Card>
+      ) : (
+      <>
       <SectionTitle>
         오늘의 레슨{' '}
         <span className="text-sub">
@@ -109,8 +149,15 @@ export default function AdminHome() {
       ) : (
         <Card className="text-sm text-sub">오늘은 수업이 없어요.</Card>
       )}
+      </>
+      )}
       </div>
       </div>
+
+      {/* 휴대폰: 아래에서 올라오는 시트 */}
+      <Sheet open={!isDesktop && !!open} onClose={() => setOpen(null)} title={detailTitle}>
+        {detail}
+      </Sheet>
 
       <Fab label="일정 추가" onClick={() => sheets.add({ date: d.today })} />
       {sheets.element}
