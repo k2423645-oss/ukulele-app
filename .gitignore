@@ -11,6 +11,8 @@ dist/
 !data-template/학생DB_템플릿.xlsx
 out/
 data/
+# 앱 코드 폴더는 예외 (실데이터 아님)
+!/src/data/
 
 # 테스트 산출물
 test-results/

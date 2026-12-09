@@ -137,5 +137,86 @@
     "location": "",
     "memo": "",
     "state": "scheduled"
+  },
+  {
+    "id": "ses_00010",
+    "date": "2026-11-24",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_000",
+    "makeupOf": null,
+    "location": "작업실",
+    "memo": "",
+    "state": "done"
+  },
+  {
+    "id": "ses_00011",
+    "date": "2026-12-01",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_000",
+    "makeupOf": null,
+    "location": "작업실",
+    "memo": "",
+    "state": "cancelled"
+  },
+  {
+    "id": "ses_00012",
+    "date": "2026-12-05",
+    "start": "11:00",
+    "durationMin": 90,
+    "type": "group",
+    "groupId": "g_001",
+    "studentIds": [
+      "s_001",
+      "s_003"
+    ],
+    "seriesId": null,
+    "makeupOf": null,
+    "location": "작업실",
+    "memo": "",
+    "state": "done"
+  },
+  {
+    "id": "ses_00013",
+    "date": "2026-12-08",
+    "start": "16:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": "series_000",
+    "makeupOf": null,
+    "location": "작업실",
+    "memo": "",
+    "state": "done"
+  },
+  {
+    "id": "ses_00014",
+    "date": "2026-12-10",
+    "start": "17:00",
+    "durationMin": 50,
+    "type": "private",
+    "groupId": null,
+    "studentIds": [
+      "s_001"
+    ],
+    "seriesId": null,
+    "makeupOf": null,
+    "location": "작업실",
+    "memo": "",
+    "state": "scheduled"
   }
 ]

@@ -118,3 +118,28 @@ export interface StudentProfile {
 }
 
 export type Profile = AdminProfile | StudentProfile
+
+/** 전체 데이터 묶음 (데이터 저장소 data/*.json) */
+export interface Database {
+  students: Student[]
+  groups: Group[]
+  sessions: Session[]
+  lessonLogs: LessonLog[]
+  credits: Credit[]
+  songs: Song[]
+  settings: Settings
+}
+
+/** 학생에게 보이는 단체반 정보 — 이름만 (다른 학생 명단 제외) */
+export type GroupView = Pick<Group, 'id' | 'name'>
+
+/** GET /api/bootstrap (학생) — 본인 데이터만 */
+export interface StudentBootstrap {
+  student: StudentView
+  settings: Settings
+  sessions: Session[]
+  logs: LessonLog[]
+  credits: Credit[]
+  songs: Song[]
+  groups: GroupView[]
+}

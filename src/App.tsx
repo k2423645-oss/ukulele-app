@@ -5,7 +5,9 @@ import AdminLayout from './pages/admin/AdminLayout'
 import { AdminHome, AdminSchedule, AdminSettings, AdminSongs, AdminStudents } from './pages/admin/AdminPages'
 import StudentHome from './pages/student/StudentHome'
 import StudentLayout from './pages/student/StudentLayout'
-import { StudentRecords, StudentSchedule, StudentSongs } from './pages/student/StudentPages'
+import { StudentRecords } from './pages/student/StudentRecords'
+import StudentSchedule from './pages/student/StudentSchedule'
+import { StudentSongDetail, StudentSongs } from './pages/student/StudentSongs'
 
 export default function App() {
   return (
@@ -19,6 +21,7 @@ export default function App() {
             <Route index element={<StudentHome />} />
             <Route path="schedule" element={<StudentSchedule />} />
             <Route path="songs" element={<StudentSongs />} />
+            <Route path="songs/:id" element={<StudentSongDetail />} />
             <Route path="records" element={<StudentRecords />} />
           </Route>
         </Route>

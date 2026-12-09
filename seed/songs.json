@@ -22,5 +22,76 @@
       ]
     },
     "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "song_002",
+    "startDate": "2026-12-07",
+    "title": "오버 더 레인보우",
+    "artist": "예시 아티스트",
+    "body": "이번 주는 2절까지 해요.\n칼립소 리듬 연습 영상: https://youtu.be/example",
+    "sheets": [
+      {
+        "url": "https://drive.google.com/file/d/example1/view",
+        "name": "악보"
+      },
+      {
+        "url": "https://drive.google.com/file/d/example2/view",
+        "name": ""
+      }
+    ],
+    "videoUrl": "https://youtu.be/example",
+    "audience": {
+      "type": "all",
+      "studentIds": [],
+      "groupIds": []
+    },
+    "pinned": false,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "song_003",
+    "startDate": "2026-11-23",
+    "title": "작은 별",
+    "artist": "동요",
+    "body": "합주반 기본곡이에요. 다운 스트로크만으로 연습해 보세요.",
+    "sheets": [
+      {
+        "url": "https://drive.google.com/file/d/example3/view",
+        "name": "코드표"
+      }
+    ],
+    "videoUrl": "",
+    "audience": {
+      "type": "selected",
+      "studentIds": [],
+      "groupIds": [
+        "g_001"
+      ]
+    },
+    "pinned": false,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "song_004",
+    "startDate": "2026-11-16",
+    "title": "개인 연습곡 (이준호 전용)",
+    "artist": "예시",
+    "body": "이준호 학생만 보이는 곡이에요.",
+    "sheets": [
+      {
+        "url": "https://drive.google.com/file/d/example4/view",
+        "name": "악보"
+      }
+    ],
+    "videoUrl": "",
+    "audience": {
+      "type": "selected",
+      "studentIds": [
+        "s_002"
+      ],
+      "groupIds": []
+    },
+    "pinned": false,
+    "createdAt": "2026-12-09T15:26:57"
   }
 ]

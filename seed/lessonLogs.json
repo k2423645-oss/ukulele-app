@@ -9,5 +9,77 @@
     "comment": "good",
     "imported": true,
     "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "log_00002",
+    "studentId": "s_001",
+    "sessionId": null,
+    "date": "2026-10-27",
+    "status": "completed",
+    "progress": "오버 더 레인보우 전주",
+    "comment": "이전 노트에서 옮긴 기록",
+    "privateNote": "",
+    "imported": true,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "log_00003",
+    "studentId": "s_001",
+    "sessionId": "ses_00010",
+    "date": "2026-11-24",
+    "status": "completed",
+    "progress": "오버 더 레인보우 1절",
+    "comment": "코드 전환이 많이 빨라졌어요. C → Am 연습을 계속해 주세요.",
+    "privateNote": "",
+    "imported": false,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "log_00004",
+    "studentId": "s_001",
+    "sessionId": "ses_00011",
+    "date": "2026-12-01",
+    "status": "same_day_cancel",
+    "progress": "",
+    "comment": "",
+    "privateNote": "",
+    "imported": false,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "log_00005",
+    "studentId": "s_001",
+    "sessionId": "ses_00012",
+    "date": "2026-12-05",
+    "status": "completed",
+    "progress": "합주: 작은 별",
+    "comment": "박자를 잘 맞췄어요!",
+    "privateNote": "",
+    "imported": false,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "log_00006",
+    "studentId": "s_003",
+    "sessionId": "ses_00012",
+    "date": "2026-12-05",
+    "status": "no_show",
+    "progress": "",
+    "comment": "",
+    "privateNote": "",
+    "imported": false,
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "log_00007",
+    "studentId": "s_001",
+    "sessionId": "ses_00013",
+    "date": "2026-12-08",
+    "status": "completed",
+    "progress": "오버 더 레인보우 2절 + 스트로크",
+    "comment": "스트로크가 안정적이에요.\n다음 시간에는 칼립소 리듬을 해 볼게요.",
+    "privateNote": "비공개 메모 예시 — 학생에게 보이면 안 됨",
+    "imported": false,
+    "createdAt": "2026-12-09T15:26:57"
   }
 ]
