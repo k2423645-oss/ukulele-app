@@ -2,27 +2,38 @@ import { weekStartMonday } from './date'
 import type { Song } from './types'
 
 export interface SongSections {
+  upcoming: Song[]
   thisWeek: Song[]
   past: Song[]
 }
 
 const byNewest = (a: Song, b: Song) =>
   b.startDate.localeCompare(a.startDate) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+const byNearest = (a: Song, b: Song) =>
+  a.startDate.localeCompare(b.startDate) || (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
 
 /**
- * 학생 화면의 레슨곡 구분 (SPEC 4.6·5.2).
- * - 이번 주: startDate가 오늘과 같은 주(월~일)이거나, 상단 고정(pinned)
- * - 지난 곡: 이전 주에 시작한 곡 (최신순)
- * - 다음 주 이후에 시작하는 곡은 아직 보여주지 않는다 (선생님이 미리 올려 둔 곡)
+ * 학생 화면의 레슨곡 구분 (SPEC 4.6·5.2). 레슨곡은 등록 즉시 모두 보이고,
+ * startDate(수업 날짜)는 구분·정렬에만 쓴다.
+ * - 다가오는 곡: startDate가 오늘보다 뒤 (가까운 날짜순)
+ * - 이번 주: startDate가 이번 주 월요일~오늘, 또는 상단 고정(pinned, 고정이 맨 위)
+ * - 지난 곡: 그 이전 (최신순)
  */
 export function partitionSongs(songs: readonly Song[], today: string): SongSections {
   const thisWeekStart = weekStartMonday(today)
-  const started = songs.filter((s) => weekStartMonday(s.startDate) <= thisWeekStart)
-  const thisWeek = started
-    .filter((s) => s.pinned || weekStartMonday(s.startDate) === thisWeekStart)
+  const upcoming = songs.filter((s) => s.startDate > today).sort(byNearest)
+  const rest = songs.filter((s) => s.startDate <= today)
+  const thisWeek = rest
+    .filter((s) => s.pinned || s.startDate >= thisWeekStart)
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || byNewest(a, b))
-  const past = started.filter((s) => !thisWeek.includes(s)).sort(byNewest)
-  return { thisWeek, past }
+  const past = rest.filter((s) => !thisWeek.includes(s)).sort(byNewest)
+  return { upcoming, thisWeek, past }
+}
+
+/** 'YYYY-MM-DD' → "12/14 수업용" */
+export function lessonDateLabel(ymd: string): string {
+  const [, m, d] = ymd.split('-').map(Number)
+  return `${m}/${d} 수업용`
 }
 
 const DOMAIN_LABELS: [RegExp, string][] = [

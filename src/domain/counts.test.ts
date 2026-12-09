@@ -19,8 +19,26 @@ function log(status: LogStatus, date: string, extra: Partial<LessonLog> = {}): L
 const credit = (count: number, studentId = 's_001'): Credit => ({ id: `cr_${count}`, studentId, date: '2026-12-01', count, note: '' })
 
 describe('computeCounts (SPEC 4.8)', () => {
-  it('기록이 없으면 도입 시점 값 그대로', () => {
-    expect(computeCounts(student, [], [], RULES)).toEqual({ lessonCount: 12, used: 0, charged: 5, remaining: 5 })
+  it('기록이 없으면 도입 전 이력만: 사용 = 도입 전 수업, 충전 = 도입 전 수업 + 도입 시 잔여', () => {
+    expect(computeCounts(student, [], [], RULES)).toEqual({ lessonCount: 12, used: 12, charged: 17, remaining: 5 })
+  })
+
+  it('도입 전 수업이 0이면 사용 0, 충전 = 도입 시 잔여', () => {
+    expect(computeCounts({ ...student, openingLessonCount: 0 }, [], [], RULES)).toEqual({
+      lessonCount: 0,
+      used: 0,
+      charged: 5,
+      remaining: 5,
+    })
+  })
+
+  it('잔여는 도입 전 이력을 포함해도 바뀌지 않는다 (= 도입 시 잔여 + 충전 − 도입 후 차감)', () => {
+    const logs = [log('completed', '2026-12-01'), log('same_day_cancel', '2026-12-02'), log('advance_cancel', '2026-12-03')]
+    for (const opening of [0, 3, 12, 100]) {
+      const r = computeCounts({ ...student, openingLessonCount: opening }, logs, [credit(10)], RULES)
+      expect(r.remaining).toBe(5 + 10 - 2)
+      expect(r.charged - r.used).toBe(r.remaining)
+    }
   })
 
   it('상태별: 수업 횟수는 완료·보강만, 사용 회차는 차감 규칙대로', () => {
@@ -31,17 +49,17 @@ describe('computeCounts (SPEC 4.8)', () => {
       log('advance_cancel', '2026-12-04'),
       log('no_show', '2026-12-05'),
     ]
-    expect(computeCounts(student, logs, [], RULES)).toEqual({ lessonCount: 14, used: 4, charged: 5, remaining: 1 })
+    expect(computeCounts(student, logs, [], RULES)).toEqual({ lessonCount: 14, used: 16, charged: 17, remaining: 1 })
   })
 
   it('이관(imported) 기록과 다른 학생 기록은 제외', () => {
     const logs = [log('completed', '2026-11-01', { imported: true }), log('completed', '2026-12-01', { studentId: 's_002' })]
-    expect(computeCounts(student, logs, [], RULES)).toEqual({ lessonCount: 12, used: 0, charged: 5, remaining: 5 })
+    expect(computeCounts(student, logs, [], RULES)).toEqual({ lessonCount: 12, used: 12, charged: 17, remaining: 5 })
   })
 
   it('충전은 본인 것만 합산', () => {
     const r = computeCounts(student, [], [credit(10), credit(4, 's_002')], RULES)
-    expect(r.charged).toBe(15)
+    expect(r.charged).toBe(27)
     expect(r.remaining).toBe(15)
   })
 

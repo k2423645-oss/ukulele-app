@@ -3,7 +3,7 @@ import { Card } from '../../components/Card'
 import { EmptyState, ErrorState, SectionTitle, SkeletonCards } from '../../components/ui'
 import { useStudentBootstrap } from '../../data/hooks'
 import { formatKoreanDate } from '../../domain/date'
-import { sheetLabel, splitLinks } from '../../domain/songs'
+import { lessonDateLabel, sheetLabel, splitLinks } from '../../domain/songs'
 import type { Song } from '../../domain/types'
 import { useStudentDerived } from './useStudentData'
 
@@ -20,7 +20,7 @@ function SongRow({ song, big = false }: { song: Song; big?: boolean }) {
             <span className="truncate font-semibold">{song.title}</span>
           </span>
           <span className="block truncate text-sm text-sub">
-            {[song.artist, formatKoreanDate(song.startDate)].filter(Boolean).join(' · ')}
+            {[song.artist, lessonDateLabel(song.startDate)].filter(Boolean).join(' · ')}
           </span>
         </span>
         {song.sheets.length > 0 && <span className="shrink-0 text-xs text-sub">악보 {song.sheets.length}</span>}
@@ -40,6 +40,17 @@ export function StudentSongs() {
   return (
     <div>
       <h1 className="sr-only">{label}</h1>
+      {d.songs.upcoming.length > 0 && (
+        <>
+          <SectionTitle>다가오는 곡</SectionTitle>
+          <ul className="space-y-2" aria-label="다가오는 곡">
+            {d.songs.upcoming.map((s) => (
+              <SongRow key={s.id} song={s} big />
+            ))}
+          </ul>
+        </>
+      )}
+
       <SectionTitle>이번 주</SectionTitle>
       {d.songs.thisWeek.length ? (
         <ul className="space-y-2" aria-label={`이번 주 ${label}`}>
@@ -91,7 +102,10 @@ export function StudentSongDetail() {
     <div>
       {back}
       <Card>
-        <p className="text-xs text-sub">{formatKoreanDate(song.startDate)}부터</p>
+        <p className="text-xs font-semibold text-primary">
+          {lessonDateLabel(song.startDate)}
+          <span className="ml-1 font-normal text-sub">· {formatKoreanDate(song.startDate)}</span>
+        </p>
         <h1 className="mt-1 text-[22px] font-bold leading-snug">{song.title}</h1>
         {song.artist && <p className="mt-0.5 text-sub">{song.artist}</p>}
         {song.body && (

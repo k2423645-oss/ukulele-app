@@ -37,8 +37,8 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
   await expect(page.getByText('12월 9일 (수)').first()).toBeVisible()
   await expect(page.getByText('수업 횟수').locator('..')).toContainText('15회')
   await expect(page.getByText('잔여 회차').locator('..')).toContainText('11회')
-  await expect(page.getByText('충전 15회 중 4회 사용')).toBeVisible()
-  await expect(page.getByRole('progressbar', { name: '회차 사용률' })).toHaveAttribute('aria-valuenow', '27')
+  await expect(page.getByText('충전 27회 중 16회 사용')).toBeVisible()
+  await expect(page.getByRole('progressbar', { name: '회차 사용률' })).toHaveAttribute('aria-valuenow', '59')
   await expect(page.getByText('12월 10일 (목)')).toBeVisible() // 다음 수업
   await expect(page.getByRole('link', { name: /오버 더 레인보우/ })).toBeVisible() // 이번 주 곡
   await expect(page.getByText(/스트로크가 안정적이에요/)).toBeVisible() // 최근 코멘트
@@ -71,9 +71,13 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
 
   // 레슨곡
   await tab(page, '레슨곡')
-  await expect(page.getByRole('list', { name: '이번 주 레슨곡' }).getByRole('listitem')).toHaveText([/오버 더 레인보우/])
-  await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/작은 별/])
-  await expectNoText(page, ['소문의 낙원', '이준호 전용']) // 다음 주 곡 · 다른 학생 대상 곡
+  // 등록 즉시 공개: 다가오는 곡 → 이번 주 → 지난 곡 순서
+  const sections = await page.locator('main h2').allInnerTexts()
+  expect(sections).toEqual(['다가오는 곡', '이번 주', '지난 곡'])
+  await expect(page.getByRole('list', { name: '다가오는 곡' }).getByRole('listitem')).toHaveText([/소문의 낙원.*12\/14 수업용/])
+  await expect(page.getByRole('list', { name: '이번 주 레슨곡' }).getByRole('listitem')).toHaveText([/오버 더 레인보우.*12\/7 수업용/])
+  await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/작은 별.*11\/23 수업용/])
+  await expectNoText(page, ['이준호 전용']) // 다른 학생 대상 곡
   await noHorizontalScroll(page)
   await shot(page, 'kim-3-songs')
   await page.getByRole('link', { name: /오버 더 레인보우/ }).click()
@@ -92,7 +96,7 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
   // 내 기록
   await tab(page, '내 기록')
   await expect(page.getByText('등록일 2026. 3. 2.')).toBeVisible()
-  await expect(page.getByText('4 / 15회 · 27%')).toBeVisible()
+  await expect(page.getByText('16 / 27회 · 59%')).toBeVisible()
   const rows = page.getByRole('list', { name: '회차 기록' }).getByRole('listitem')
   await expect(rows).toHaveCount(5)
   await expect(rows.nth(0)).toContainText('15회차12월 8일 (화)')
@@ -128,6 +132,7 @@ test('이준호 (수강중, 기록 없음)', async ({ page }) => {
 
   await tab(page, '레슨곡')
   await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/이준호 전용/])
+  await expect(page.getByRole('list', { name: '다가오는 곡' })).toHaveCount(0) // 대상 곡이 없으면 섹션 숨김
   await expectNoText(page, ['작은 별', '소문의 낙원'])
   await shot(page, 'lee-3-songs')
 
@@ -158,6 +163,7 @@ test('이준호2 (휴강, 동명이인, 보호자 번호 로그인)', async ({ p
   await shot(page, 'lee2-2-schedule')
 
   await tab(page, '레슨곡')
+  await expect(page.getByRole('list', { name: '다가오는 곡' }).getByRole('listitem')).toHaveText([/소문의 낙원/]) // 합주반 대상
   await expect(page.getByRole('list', { name: '지난 곡' }).getByRole('listitem')).toHaveText([/작은 별/])
   await expectNoText(page, ['이준호 전용'])
   await shot(page, 'lee2-3-songs')
@@ -167,6 +173,6 @@ test('이준호2 (휴강, 동명이인, 보호자 번호 로그인)', async ({ p
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText('결석')
   await expect(rows.nth(1)).toContainText('이전 기록')
-  await expect(page.getByText('1 / 2회 · 50%')).toBeVisible()
+  await expect(page.getByText('4 / 5회 · 80%')).toBeVisible()
   await shot(page, 'lee2-4-records')
 })

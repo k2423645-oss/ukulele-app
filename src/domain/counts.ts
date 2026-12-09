@@ -14,8 +14,8 @@ export const ATTENDED: ReadonlySet<LogStatus> = new Set(['completed', 'makeup_do
 
 export interface Counts {
   lessonCount: number // 수업 횟수
-  used: number // 사용 회차
-  charged: number // 충전 회차
+  used: number // 사용 회차 (도입 전 수업 포함)
+  charged: number // 충전 회차 (도입 전 수업 포함)
   remaining: number // 잔여 회차 (음수 허용)
 }
 
@@ -24,9 +24,9 @@ type CountStudent = Pick<Student, 'id' | 'openingLessonCount' | 'openingRemainin
 /**
  * 대상 기록 = studentId 일치 && imported == false
  * 수업 횟수 = openingLessonCount + count(status ∈ {completed, makeup_done})
- * 사용 회차 = count(deductRules[status] == true)
- * 충전 회차 = openingRemaining + sum(credits.count)
- * 잔여 회차 = 충전 회차 − 사용 회차
+ * 사용 회차 = openingLessonCount + count(deductRules[status] == true)
+ * 충전 회차 = openingLessonCount + openingRemaining + sum(credits.count)
+ * 잔여 회차 = 충전 회차 − 사용 회차  (도입 전 수업은 양쪽에 같이 더해지므로 잔여에는 영향 없음)
  */
 export function computeCounts(
   student: CountStudent,
@@ -36,9 +36,11 @@ export function computeCounts(
 ): Counts {
   const mine = logs.filter((l) => l.studentId === student.id && !l.imported)
   const lessonCount = student.openingLessonCount + mine.filter((l) => ATTENDED.has(l.status)).length
-  const used = mine.filter((l) => deductRules[l.status]).length
+  const used = student.openingLessonCount + mine.filter((l) => deductRules[l.status]).length
   const charged =
-    student.openingRemaining + credits.filter((c) => c.studentId === student.id).reduce((sum, c) => sum + c.count, 0)
+    student.openingLessonCount +
+    student.openingRemaining +
+    credits.filter((c) => c.studentId === student.id).reduce((sum, c) => sum + c.count, 0)
   return { lessonCount, used, charged, remaining: charged - used }
 }
 

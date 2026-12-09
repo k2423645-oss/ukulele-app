@@ -200,7 +200,7 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 ```jsonc
 {
   "id": "song_001",
-  "startDate": "2026-12-14",        // 이 날짜가 속한 주(월~일)부터 '이번 주 곡'
+  "startDate": "2026-12-14",        // 수업 날짜. "12/14 수업용" 표시와 정렬에만 사용 (공개 시점과 무관)
   "title": "소문의 낙원", "artist": "AKMU",
   "body": "인트로 아르페지오 + 1절 코드 진행",   // 줄바꿈·링크 자동 인식 정도의 단순 텍스트
   "sheets": [                       // 링크만. 여러 개 가능 (악보, 타브, 코드표 등)
@@ -234,10 +234,13 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 대상 기록 = lessonLogs 중 studentId 일치 && imported == false
 
 수업 횟수   = openingLessonCount + count(대상 기록 중 status ∈ {completed, makeup_done})
-사용 회차   = count(대상 기록 중 deductRules[status] == true)
-충전 회차   = openingRemaining + sum(credits.count)
+사용 회차   = openingLessonCount + count(대상 기록 중 deductRules[status] == true)
+충전 회차   = openingLessonCount + openingRemaining + sum(credits.count)
 잔여 회차   = 충전 회차 − 사용 회차          (음수 허용, 빨간색 표시)
+           = openingRemaining + sum(credits.count) − count(차감 대상 기록)
 ```
+- 사용·충전에는 **앱 도입 전 이력도 포함**한다: 도입 전 수업(`openingLessonCount`)은 이미 충전해서 사용한 회차로 본다. 양쪽에 같은 값을 더하므로 잔여 회차는 도입 전 이력을 빼고 계산한 값과 같다.
+- 사용률 = 사용 회차 ÷ 충전 회차.
 - 상태 라벨: `completed` 수업 완료 · `same_day_cancel` 당일 취소 · `advance_cancel` 사전 취소 · `no_show` 결석 · `makeup_done` 보강 완료
 - **[결정 필요]** 기본 차감 규칙(위 표)이 선생님 운영 방식과 맞는지. 특히 "당일 취소 = 차감"과 "단체 수업도 1회 차감인지".
 
@@ -273,7 +276,9 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 - 달력 아래 "다가오는 수업" 3건
 
 **레슨곡**
-- 상단 "이번 주" 섹션, 아래 "지난 곡" 목록(최신순, 제목·아티스트·날짜)
+- 레슨곡은 등록 즉시 대상 학생에게 보인다. `startDate`는 공개 시점이 아니라 "12/14 수업용" 표시와 정렬에만 쓴다.
+- 섹션 순서: "다가오는 곡"(startDate가 오늘보다 뒤, 가까운 날짜순) → "이번 주"(startDate가 이번 주 월요일~오늘, 상단 고정 포함) → "지난 곡"(그 이전, 최신순). 각 행에 제목·아티스트·"M/D 수업용"
+- 다가오는 곡이 없으면 그 섹션은 숨긴다
 - 상세: 제목·아티스트, 내용, 악보 버튼(링크를 새 탭으로 열기 — 다운로드는 열린 페이지에서), 참고 영상 버튼
 
 **내 기록 (학습 현황)**
