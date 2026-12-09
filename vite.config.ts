@@ -49,7 +49,8 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['logo.png', 'apple-touch-icon.png'],
+        // 오프라인에서도 보이도록 미리 저장 (manifest 아이콘 3개는 플러그인이 자동으로 포함)
+        includeAssets: ['logo.png', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png'],
         // DECISION: D4 — 앱 이름 기본값 "KIMSISO Ukulele"
         manifest: {
           name: 'KIMSISO Ukulele',
