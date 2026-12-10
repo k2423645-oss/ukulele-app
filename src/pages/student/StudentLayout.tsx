@@ -7,6 +7,7 @@ export default function StudentLayout() {
   return (
     <AppShell
       appName={settings?.appName ?? ''}
+      homeTo="/student"
       tabs={[
         { to: '/student', label: '홈', icon: <HomeIcon />, end: true },
         { to: '/student/schedule', label: '일정', icon: <CalendarIcon /> },

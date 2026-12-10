@@ -100,7 +100,7 @@ test('앱 이름 · 메뉴 이름 변경 → 헤더·탭에 반영, 샘플 데�
   await page.getByLabel('곡 메뉴 이름').fill('연습곡')
   await page.getByRole('button', { name: '저장', exact: true }).click()
   await toast(page, '저장했어요')
-  await expect(page.getByRole('banner')).toContainText('하은쌤 우쿨렐레')
+  await expect(page.getByRole('banner').getByRole('img', { name: '하은쌤 우쿨렐레' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '연습곡' })).toBeVisible()
 
   // 데이터 하나 바꾸고 → 초기화 → 원래대로
@@ -119,7 +119,7 @@ test('앱 이름 · 메뉴 이름 변경 → 헤더·탭에 반영, 샘플 데�
   await page.getByRole('button', { name: '샘플 데이터로 초기화' }).click()
   await page.getByRole('dialog', { name: '샘플 데이터로 초기화할까요?' }).getByRole('button', { name: '초기화' }).click()
   await toast(page, '샘플 데이터로 초기화했어요')
-  await expect(page.getByRole('banner')).toContainText('KIMSISO Ukulele')
+  await expect(page.getByRole('banner').getByRole('img', { name: 'KIMSISO Ukulele' })).toBeVisible()
   await expect(page.getByLabel('곡 메뉴 이름')).toHaveValue('레슨곡')
   await tab(page, '학생')
   await expect(page.getByRole('list', { name: '학생 목록' }).getByRole('listitem')).toHaveCount(3)

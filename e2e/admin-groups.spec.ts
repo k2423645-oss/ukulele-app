@@ -185,7 +185,7 @@ test('이전 버전(v1) 저장 데이터는 지우지 않고 v2로 올림', asyn
     localStorage.setItem('mock:db', JSON.stringify(db))
   })
   await page.reload()
-  await expect(page.getByRole('banner')).toContainText('v1 저장본') // 사용자 변경 유지
+  await expect(page.getByRole('banner').getByRole('img', { name: 'v1 저장본' })).toBeVisible() // 사용자 변경 유지
   await openGroups(page)
   await expect(groups(page).first()).not.toContainText('사용 안 함') // status = active
 })

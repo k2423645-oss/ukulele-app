@@ -7,6 +7,7 @@ export default function AdminLayout() {
   return (
     <AppShell
       appName={settings?.appName ?? ''}
+      homeTo="/admin"
       wide
       tabs={[
         { to: '/admin', label: '홈', icon: <HomeIcon />, end: true },
