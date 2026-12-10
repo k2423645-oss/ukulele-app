@@ -51,8 +51,10 @@ export default function Login() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center bg-card px-6 py-10">
       <div className="flex flex-col items-center">
-        <img src="./logo.png" alt="" className="size-36 object-contain" />
-        <h1 className="mt-4 text-2xl font-bold text-brown">{settings?.appName ?? 'KIMSISO Ukulele'}</h1>
+        {/* 앱 이름은 글자로 쓰지 않고 로고 alt 로만 (화면 읽기용) */}
+        <h1>
+          <img src="./logo.png" alt={settings?.appName || 'KIMSISO Ukulele'} className="size-36 object-contain" />
+        </h1>
       </div>
 
       <form onSubmit={onSubmit} className="mt-10 space-y-3" noValidate>

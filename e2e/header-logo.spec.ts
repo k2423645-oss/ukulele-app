@@ -37,8 +37,11 @@ for (const [label, width, size] of [
   })
 }
 
-test('로그인 화면은 그대로: 앱 이름 글자 보임', async ({ page }) => {
+test('로그인 화면: 로고만, 앱 이름은 alt 로', async ({ page }) => {
   await page.goto('/#/login')
   await expect(page.getByRole('heading', { name: 'KIMSISO Ukulele' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'KIMSISO Ukulele' })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('KIMSISO Ukulele')
+  await shot(page, 'login-logo-only')
   await expect(page).toHaveTitle('KIMSISO Ukulele')
 })
