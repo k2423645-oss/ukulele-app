@@ -105,8 +105,7 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
   await expect(rows.nth(2)).not.toContainText('회차')
   await expect(rows.nth(3)).toContainText('13회차')
   await expect(rows.nth(4)).toContainText('이전 기록')
-  await expect(page.getByText('다음 시간에는 칼립소')).toHaveCount(0)
-  await rows.nth(0).getByRole('button', { name: '코멘트 보기' }).click()
+  // 코멘트는 접지 않고 바로 보인다
   await expect(page.getByText(/다음 시간에는 칼립소 리듬을 해 볼게요/)).toBeVisible()
   await expectNoText(page, ['비공개 메모', '이준호'])
   await noHorizontalScroll(page)

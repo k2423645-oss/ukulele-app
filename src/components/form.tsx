@@ -1,8 +1,28 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from 'react'
 
 export const inputCls =
   'h-12 w-full rounded-xl bg-bg px-3.5 text-base outline-none ring-primary focus:ring-2 disabled:opacity-50'
 export const textareaCls = 'w-full rounded-xl bg-bg px-3.5 py-3 text-base outline-none ring-primary focus:ring-2'
+
+/**
+ * 내용에 따라 높이가 늘어나는 여러 줄 입력 (기본 minRows 줄).
+ * 카톡에서 복사한 줄바꿈·이모지·번호 목록을 그대로 받는다.
+ */
+export function AutoTextarea({
+  minRows = 8,
+  value,
+  className = '',
+  ...rest
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'rows' | 'value'> & { minRows?: number; value: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto' // rows 기준 최소 높이로 되돌린 뒤
+    el.style.height = `${el.scrollHeight}px` // 내용만큼 늘린다
+  }, [value])
+  return <textarea ref={ref} rows={minRows} value={value} className={`${className} resize-none overflow-hidden`} {...rest} />
+}
 
 /** 라벨 + 입력 (라벨은 첫 입력 요소에 연결) */
 export function Field({

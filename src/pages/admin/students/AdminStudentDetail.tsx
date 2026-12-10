@@ -177,8 +177,8 @@ export default function AdminStudentDetail() {
                       {logBadge(log.status)}
                     </span>
                   </span>
-                  {log.progress && <span className="mt-1 block text-[15px]">{log.progress}</span>}
-                  {log.comment && <span className="mt-1 block line-clamp-2 whitespace-pre-line text-sm text-sub">{log.comment}</span>}
+                  {log.progress && <span className="mt-1 block line-clamp-3 whitespace-pre-wrap break-words text-[15px]">{log.progress}</span>}
+                  {log.comment && <span className="mt-1 block line-clamp-2 whitespace-pre-wrap break-words text-sm text-sub">{log.comment}</span>}
                   {log.privateNote && <span className="mt-1 block text-sm text-brown">🔒 {log.privateNote}</span>}
                 </button>
               </li>

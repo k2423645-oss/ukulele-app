@@ -84,7 +84,7 @@ export function MonthDetail({ kind, report, monthWord }: { kind: MonthKind; repo
                 <StudentLink s={student} />
                 {log.status === 'makeup_done' && logBadge(log.status)}
               </div>
-              {log.progress && <p className="mt-1 text-[15px]">{log.progress}</p>}
+              {log.progress && <p className="mt-1 truncate text-[15px]">{log.progress.split('\n')[0]}</p>}
               {log.comment && <p className="mt-0.5 truncate text-sm text-sub">{log.comment.split('\n')[0]}</p>}
             </li>
           ))}

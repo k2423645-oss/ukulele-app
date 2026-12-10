@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { btn, ConfirmSheet, Sheet } from '../../../components/Sheet'
-import { Field, inputCls, textareaCls } from '../../../components/form'
+import { AutoTextarea, Field, textareaCls } from '../../../components/form'
 import { api } from '../../../data'
 import { useAdminAction, type AdminDerived } from '../../../data/adminHooks'
 import { LOG_STATUS_LABEL } from '../../../domain/counts'
@@ -13,8 +13,10 @@ const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
 
 /**
  * 수업 처리 시트 (SPEC 5.3).
- * - 개인: 상태 5개 중 선택 + 진도 + 코멘트(학생 공개) + 비공개 메모
- * - 단체: 학생별 상태(기본 "수업 완료") + 학생별 코멘트(선택), 공통 진도·코멘트·비공개 메모
+ * - 개인: 상태 5개 중 선택 + 수업 내용(여러 줄) + 코멘트(학생 공개, 짧게) + 비공개 메모
+ * - 단체: 학생별 상태(기본 "수업 완료") + 공통 수업 내용(반 전체 적용) + 학생별 코멘트 + 비공개 메모
+ * - 데이터 필드 이름은 progress 그대로, 화면 라벨만 "수업 내용"
+ * - 단체의 옛 기록(공통+개인 코멘트가 합쳐 저장됨)은 학생별 코멘트 칸에 그대로 보인다
  * - 사전 취소가 있으면 "저장하고 보강 일정 잡기"
  * - 이미 처리한 수업은 "수정"으로 열린다
  */
@@ -40,13 +42,12 @@ export function AttendanceSheet({
   const [status, setStatus] = useState<Record<string, LogStatus>>(() =>
     Object.fromEntries(session.studentIds.map((id) => [id, presetStatus ?? logOf(id)?.status ?? 'completed'])),
   )
-  const [personal, setPersonal] = useState<Record<string, string>>(() =>
-    Object.fromEntries(session.studentIds.map((id) => [id, isGroup ? (logOf(id)?.comment ?? '') : ''])),
+  // 학생별 코멘트 (개인 수업은 1명뿐)
+  const [comment, setComment] = useState<Record<string, string>>(() =>
+    Object.fromEntries(session.studentIds.map((id) => [id, logOf(id)?.comment ?? ''])),
   )
   const [progress, setProgress] = useState(logs[0]?.progress ?? '')
-  const [comment, setComment] = useState(isGroup ? '' : (logs[0]?.comment ?? ''))
   const [privateNote, setPrivateNote] = useState(logs[0]?.privateNote ?? '')
-  const [openComment, setOpenComment] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
 
@@ -57,7 +58,7 @@ export function AttendanceSheet({
       studentId: id,
       status: status[id],
       progress,
-      comment: [comment.trim(), (personal[id] ?? '').trim()].filter(Boolean).join('\n'),
+      comment: comment[id] ?? '',
       privateNote,
     }))
 
@@ -143,36 +144,56 @@ export function AttendanceSheet({
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    aria-expanded={openComment === id}
-                    onClick={() => setOpenComment(openComment === id ? null : id)}
-                    className="min-h-10 px-1 text-xs font-medium text-brown"
-                  >
-                    {personal[id] ? '코멘트 ✓' : '코멘트'}
-                  </button>
                 </div>
-                {openComment === id && (
-                  <textarea
-                    aria-label={`${d.nameOf(id)} 개인 코멘트`}
-                    rows={2}
-                    value={personal[id]}
-                    onChange={(e) => setPersonal((p) => ({ ...p, [id]: e.target.value }))}
-                    placeholder="이 학생에게만 보이는 코멘트"
-                    className={`${textareaCls} mt-2 bg-card`}
-                  />
-                )}
               </li>
             ))}
           </ul>
         )}
 
-        <Field label="진도 · 곡" htmlFor="at-progress">
-          <input id="at-progress" value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="예: 소문의 낙원 1절" className={inputCls} />
+        <Field label={isGroup ? '수업 내용 (반 전체에 같이 보여요)' : '수업 내용'} htmlFor="at-progress">
+          <AutoTextarea
+            id="at-progress"
+            minRows={8}
+            value={progress}
+            onChange={(e) => setProgress(e.target.value)}
+            placeholder={'예:\n- 개방현: 솔도미라 (GCEA)\n- 소문의 낙원 1절\n카톡 내용을 그대로 붙여 넣어도 돼요'}
+            className={textareaCls}
+          />
         </Field>
-        <Field label={isGroup ? '공통 코멘트 (학생에게 보여요)' : '코멘트 (학생에게 보여요)'} htmlFor="at-comment">
-          <textarea id="at-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} className={textareaCls} />
-        </Field>
+        {isGroup ? (
+          <div className="field mt-4">
+            <p className="mb-1.5 text-sm font-medium text-sub">학생별 코멘트 (그 학생에게만 보여요)</p>
+            <ul className="space-y-2">
+              {session.studentIds.map((id) => (
+                <li key={id}>
+                  <label htmlFor={`at-comment-${id}`} className="mb-1 block text-xs font-semibold text-text">
+                    {d.nameOf(id)}
+                  </label>
+                  <textarea
+                    id={`at-comment-${id}`}
+                    aria-label={`${d.nameOf(id)} 코멘트`}
+                    rows={2}
+                    value={comment[id]}
+                    onChange={(e) => setComment((c) => ({ ...c, [id]: e.target.value }))}
+                    placeholder="짧게 한두 줄"
+                    className={`${textareaCls} text-[15px]`}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <Field label="코멘트 (학생에게 보여요)" htmlFor="at-comment">
+            <textarea
+              id="at-comment"
+              rows={2}
+              value={comment[session.studentIds[0]]}
+              onChange={(e) => setComment({ [session.studentIds[0]]: e.target.value })}
+              placeholder="짧게 한두 줄"
+              className={`${textareaCls} text-[15px]`}
+            />
+          </Field>
+        )}
         <Field label="비공개 메모 (선생님만)" htmlFor="at-private">
           <textarea id="at-private" rows={2} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className={textareaCls} />
         </Field>

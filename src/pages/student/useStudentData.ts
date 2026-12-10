@@ -20,7 +20,8 @@ export function useStudentDerived(b: StudentBootstrap | undefined) {
     const logBySession = new Map<string, LessonLog>()
     for (const l of b.logs) if (l.sessionId) logBySession.set(l.sessionId, l)
     const numbered = numberLogs(b.student, b.logs)
-    const latestComment = numbered.find((n) => n.log.comment.trim())
+    // 홈 "최근 코멘트" 카드: 수업 내용 또는 코멘트가 있는 가장 최근 회차
+    const latestComment = numbered.find((n) => n.log.comment.trim() || n.log.progress.trim())
     return {
       today: now.date,
       counts,

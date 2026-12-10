@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { Card } from '../../components/Card'
+import { RichText } from '../../components/RichText'
 import { logBadge } from '../../components/SessionCard'
 import { Badge, EmptyState, ErrorState, ProgressBar, SectionTitle, SkeletonCards, Stat } from '../../components/ui'
 import { useStudentBootstrap } from '../../data/hooks'
@@ -7,10 +7,14 @@ import type { NumberedLog } from '../../domain/counts'
 import { formatDotDate, formatKoreanDate } from '../../domain/date'
 import { useStudentDerived } from './useStudentData'
 
-function LogItem({ item }: { item: NumberedLog }) {
-  const [open, setOpen] = useState(false)
+/**
+ * 회차 1건: 수업 내용(줄바꿈·링크 그대로) + 그 아래 코멘트(작게, 접지 않음).
+ * 가장 최근 회차는 모두 펼치고, 지난 회차는 수업 내용을 4줄까지만 보이고 "더보기".
+ */
+function LogItem({ item, latest }: { item: NumberedLog; latest: boolean }) {
   const { log, number } = item
-  const hasComment = !!log.comment.trim()
+  const comment = log.comment.trim()
+  const progress = log.progress.trim()
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex items-center gap-2">
@@ -21,22 +25,16 @@ function LogItem({ item }: { item: NumberedLog }) {
           {logBadge(log.status)}
         </span>
       </div>
-      {log.progress && <p className="mt-1 text-[15px]">{log.progress}</p>}
-      {hasComment && (
-        <>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
-            className="mt-1 flex min-h-11 items-center gap-1 text-sm font-medium text-brown"
-          >
-            {open ? '코멘트 접기' : '코멘트 보기'}
-            <svg aria-hidden viewBox="0 0 24 24" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          {open && <p className="whitespace-pre-line rounded-2xl bg-bg p-3 text-[15px] leading-relaxed">{log.comment}</p>}
-        </>
+      {progress && (
+        <div className="mt-2" aria-label="수업 내용">
+          <RichText text={progress} clampLines={latest ? undefined : 4} className="text-[15px] leading-relaxed" />
+        </div>
+      )}
+      {comment && (
+        <div className="mt-2 rounded-xl bg-bg px-3 py-2" aria-label="코멘트">
+          <p className="mb-0.5 text-xs font-semibold text-brown">코멘트</p>
+          <RichText text={comment} className="text-sm leading-relaxed text-sub" />
+        </div>
       )}
     </li>
   )
@@ -75,8 +73,8 @@ export function StudentRecords() {
       {d.numbered.length ? (
         <Card>
           <ul className="divide-y divide-black/5" aria-label="회차 기록">
-            {d.numbered.map((item) => (
-              <LogItem key={item.log.id} item={item} />
+            {d.numbered.map((item, i) => (
+              <LogItem key={item.log.id} item={item} latest={i === 0} />
             ))}
           </ul>
         </Card>

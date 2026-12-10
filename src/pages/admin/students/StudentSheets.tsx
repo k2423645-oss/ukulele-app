@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { btn, ConfirmSheet, Sheet } from '../../../components/Sheet'
-import { Field, inputCls, Segmented, textareaCls } from '../../../components/form'
+import { AutoTextarea, Field, inputCls, Segmented, textareaCls } from '../../../components/form'
 import { api } from '../../../data'
 import { useAdminAction, type AdminDerived } from '../../../data/adminHooks'
 import { LOG_STATUS_LABEL } from '../../../domain/counts'
@@ -353,11 +353,11 @@ export function LogSheet({ d, studentId, log, onClose }: { d: AdminDerived; stud
             ))}
           </div>
         </Field>
-        <Field label="진도 · 곡" htmlFor="lg-progress">
-          <input id="lg-progress" value={progress} onChange={(e) => setProgress(e.target.value)} className={inputCls} />
+        <Field label="수업 내용" htmlFor="lg-progress">
+          <AutoTextarea id="lg-progress" minRows={8} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="카톡 내용을 그대로 붙여 넣어도 돼요" className={textareaCls} />
         </Field>
         <Field label="코멘트 (학생에게 보여요)" htmlFor="lg-comment">
-          <textarea id="lg-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} className={textareaCls} />
+          <textarea id="lg-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="짧게 한두 줄" className={`${textareaCls} text-[15px]`} />
         </Field>
         <Field label="비공개 메모 (선생님만)" htmlFor="lg-private">
           <textarea id="lg-private" rows={2} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className={textareaCls} />

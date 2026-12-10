@@ -78,11 +78,13 @@ export default function StudentHome() {
           <SectionTitle action={<Link to="/student/records" className={more}>내 기록 ›</Link>}>최근 코멘트</SectionTitle>
           {d.latestComment ? (
             <Card>
-              <p className="text-xs text-sub">
-                {formatKoreanDate(d.latestComment.log.date)}
-                {d.latestComment.log.progress && ` · ${d.latestComment.log.progress}`}
-              </p>
-              <p className="mt-2 line-clamp-4 whitespace-pre-line text-[15px] leading-relaxed">{d.latestComment.log.comment}</p>
+              <p className="text-xs text-sub">{formatKoreanDate(d.latestComment.log.date)}</p>
+              {firstLine(d.latestComment.log.progress) && (
+                <p className="mt-1 truncate text-[15px] font-semibold">{firstLine(d.latestComment.log.progress)}</p>
+              )}
+              {d.latestComment.log.comment.trim() && (
+                <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-sub">{d.latestComment.log.comment.trim()}</p>
+              )}
             </Card>
           ) : (
             <Card className="text-sm text-sub">아직 받은 코멘트가 없어요.</Card>
@@ -91,4 +93,9 @@ export default function StudentHome() {
       )}
     </div>
   )
+}
+
+/** 수업 내용의 첫 줄 (빈 줄은 건너뜀) */
+function firstLine(text: string) {
+  return text.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
 }
