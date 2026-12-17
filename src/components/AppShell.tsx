@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { SaveStatus } from './SaveStatus'
 
 export interface TabItem {
   to: string
@@ -10,7 +11,7 @@ export interface TabItem {
 }
 
 /**
- * 공통 화면 틀: 상단 헤더(로고만, 누르면 홈) · 본문 · 하단 탭바.
+ * 공통 화면 틀: 상단 헤더(로고만, 누르면 홈 · 저장 상태 · 로그아웃) · 본문 · 하단 탭바.
  * 앱 이름은 화면에 쓰지 않고 로고 alt 로만 둔다 (화면 읽기용).
  * 모바일 375px 기준, 최대 480px 중앙 정렬 (SPEC 5.0).
  * wide: 관리자 화면 — PC(≥1024px)에서 1200px 까지 넓혀 2단 배치
@@ -26,7 +27,7 @@ export function AppShell({
   tabs: TabItem[]
   wide?: boolean
 }) {
-  const { logout } = useAuth()
+  const { state, logout } = useAuth()
   const width = wide ? 'max-w-[480px] lg:max-w-[1200px]' : 'max-w-[480px]'
   return (
     <div className={`mx-auto flex min-h-dvh ${width} flex-col bg-bg`}>
@@ -34,9 +35,13 @@ export function AppShell({
         <Link to={homeTo} className="-mx-1 flex min-h-11 items-center rounded-lg px-1">
           <img src="./logo.png" alt={appName || 'KIMSISO Ukulele'} className="size-10 object-contain lg:size-12" />
         </Link>
-        <button type="button" onClick={logout} className="min-h-11 px-2 text-sm text-sub">
-          로그아웃
-        </button>
+        <div className="flex min-w-0 items-center gap-2">
+          {/* 경고·화면 갱신은 늘 켜 두고, 표시는 관리자에게만 */}
+          <SaveStatus visible={state.status === 'authed' && state.profile.role === 'admin'} />
+          <button type="button" onClick={logout} className="min-h-11 shrink-0 px-2 text-sm text-sub">
+            로그아웃
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 px-5 pb-28 pt-2">

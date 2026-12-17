@@ -8,6 +8,7 @@ import { nowSeoul } from '../domain/date'
 import { OpError } from '../domain/errors'
 import type { Database, Group, Student } from '../domain/types'
 import { AuthError } from './adapter'
+import { Timing } from './saveTiming'
 
 export function useToken() {
   const { state } = useAuth()
@@ -35,6 +36,7 @@ export type Result<T> = { ok: true; value: T } | { ok: false }
 
 /**
  * 관리자 쓰기 공통: 실행 → 성공 토스트 + 데이터 다시 읽기 / 실패 토스트 (SPEC 5.0)
+ * GitHub 전용 모드에서 성공 = 이 기기에 반영됨(업로드는 백그라운드, 상단 저장 상태 표시)
  * 검증 오류(OpError)는 그 메시지를, 그 외는 "저장하지 못했어요"를 보여준다.
  */
 export function useAdminAction() {
@@ -45,8 +47,13 @@ export function useAdminAction() {
   return useCallback(
     async <T,>(fn: (token: string) => Promise<T>, okMessage = '저장했어요'): Promise<Result<T>> => {
       try {
-        const value = await fn(token)
-        await Promise.all([qc.invalidateQueries({ queryKey: ['admin'] }), qc.invalidateQueries({ queryKey: ['settings'] })])
+        const tm = new Timing('screen')
+        const value = await tm.step('변경 적용', () => fn(token))
+        // GitHub 전용 모드: 이 기기 데이터를 다시 읽을 뿐이라 바로 끝난다 (업로드는 뒤에서, 상단 "저장 중…")
+        await tm.step('화면 다시 그리기', () =>
+          Promise.all([qc.invalidateQueries({ queryKey: ['admin'] }), qc.invalidateQueries({ queryKey: ['settings'] })]),
+        )
+        tm.end()
         if (okMessage) toast(okMessage)
         return { ok: true, value }
       } catch (e) {

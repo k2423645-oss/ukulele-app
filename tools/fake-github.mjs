@@ -4,16 +4,22 @@
 //   공개(토큰 없이): GET /repos/:o/:r/commits/:ref (Accept: sha) · GET /raw/:o/:r/:ref/:path (raw.githubusercontent.com 대신)
 //   토큰 필요:      GET /repos/:o/:r (permissions) · git/ref · git/commits · POST git/trees · POST git/commits · PATCH git/refs (fast-forward 만)
 // 처음에는 빈 저장소(README 만). 데이터는 메모리에만.
-// 테스트 도우미: POST /__test/reset · POST /__test/conflict {n} · GET /__test/log · GET /__test/files · GET /__test/last-change · GET /__test/all-blobs
+// 테스트 도우미: POST /__test/reset · POST /__test/conflict {n} · POST /__test/latency {ms} · POST /__test/fail {n}(다음 쓰기 n번 500) · GET /__test/log · GET /__test/files · GET /__test/last-change · GET /__test/all-blobs
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 
 const PORT = Number(process.env.FAKE_GITHUB_PORT ?? 8788)
 const TOKEN = process.env.FAKE_GITHUB_TOKEN ?? 'fake-dev-token-0123456789'
 const sha = () => randomBytes(20).toString('hex')
+// 측정용 지연 (ms): 요청마다 FAKE_GITHUB_LATENCY_MS, 올리는 본문 1KB 마다 FAKE_GITHUB_MS_PER_KB 추가. 기본 0
+const BASE_LATENCY = Number(process.env.FAKE_GITHUB_LATENCY_MS ?? 0)
+let LATENCY = BASE_LATENCY
+const MS_PER_KB = Number(process.env.FAKE_GITHUB_MS_PER_KB ?? 0)
 
-let trees, commits, ref, log, conflictsLeft, requests
+let trees, commits, ref, log, conflictsLeft, requests, failWrites
 function reset() {
+  failWrites = 0
+  LATENCY = BASE_LATENCY
   const tree = sha()
   const commit = sha()
   trees = new Map([[tree, { 'README.md': '# ukulele-data\n' }]])
@@ -53,10 +59,16 @@ createServer(async (req, res) => {
   const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : null
   const p = decodeURIComponent(url.pathname)
   if (!p.startsWith('/__test/')) requests.push(`${req.method} ${p}`)
+  if (!p.startsWith('/__test/') && (LATENCY || MS_PER_KB)) {
+    const kb = chunks.reduce((n, c) => n + c.length, 0) / 1024
+    await new Promise((r) => setTimeout(r, LATENCY + kb * MS_PER_KB))
+  }
 
   // ── 테스트 도우미
   if (p === '/__test/reset' && req.method === 'POST') return reset(), send(res, 200, { ok: true })
   if (p === '/__test/conflict' && req.method === 'POST') return (conflictsLeft = body?.n ?? 1), send(res, 200, { ok: true })
+  if (p === '/__test/latency' && req.method === 'POST') return (LATENCY = body?.ms ?? 0), send(res, 200, { ok: true })
+  if (p === '/__test/fail' && req.method === 'POST') return (failWrites = body?.n ?? 1), send(res, 200, { ok: true })
   if (p === '/__test/log') return send(res, 200, log)
   if (p === '/__test/requests') return send(res, 200, requests)
   if (p === '/__test/files') return send(res, 200, Object.keys(filesAt(ref)).sort())
@@ -97,8 +109,11 @@ createServer(async (req, res) => {
 
   // ── 토큰 필요
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { message: 'Bad credentials' })
+  if (req.method !== 'GET' && failWrites > 0) return failWrites--, send(res, 500, { message: 'Server Error' })
   if (req.method === 'GET' && r === '') return send(res, 200, { full_name: 'dev/ukulele-data', private: false, permissions: { push: true } })
-  if (req.method === 'GET' && /^\/git\/ref\/heads\/(.+)$/.test(r)) return send(res, 200, { object: { sha: ref, type: 'commit' } })
+  // 진짜 GitHub 처럼 브라우저가 60초 캐시해도 되는 응답 (저장 직후 이어서 저장할 때 옛 ref 를 받는 문제 재현용)
+  if (req.method === 'GET' && /^\/git\/ref\/heads\/(.+)$/.test(r))
+    return send(res, 200, { object: { sha: ref, type: 'commit' } }, undefined, { 'Cache-Control': 'private, max-age=60, s-maxage=60' })
   if (req.method === 'GET' && (x = /^\/git\/commits\/(\w+)$/.exec(r))) {
     const c = commits.get(x[1])
     return c ? send(res, 200, { sha: x[1], tree: { sha: c.tree } }) : send(res, 404, { message: 'Not Found' })

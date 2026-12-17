@@ -43,6 +43,27 @@ export interface GitHubFeatures {
   kdfIterations(): Promise<number>
 }
 
+/** 백그라운드 저장 상태 (GitHub 전용 모드). 화면은 즉시 바뀌고 업로드는 뒤에서 한다 */
+export interface SaveState {
+  /** idle: 이번에 저장한 것 없음 · saving: 올릴 내용이 있음(기다리는 중 포함) · saved · error */
+  phase: 'idle' | 'saving' | 'saved' | 'error'
+  /** error 일 때 이유 */
+  message?: string
+  /** 아직 GitHub 에 올리지 못한 수정이 있음 (창을 닫으면 경고) */
+  unsaved: boolean
+  /** 다른 기기의 저장을 받아 화면 데이터가 바뀌면 1씩 증가 (화면 다시 그리기 신호) */
+  version: number
+  /** 한 번만 보여줄 안내 (예: 겹쳐서 저장하지 못한 수정) */
+  notice?: { id: number; text: string }
+}
+
+export interface SaveSync {
+  subscribe(listener: () => void): () => void
+  get(): SaveState
+  /** 실패한 저장 다시 시도 */
+  retry(): void
+}
+
 /** 401 — 로그인 화면으로 보내야 하는 오류 */
 export class AuthError extends Error {}
 
@@ -106,6 +127,8 @@ export interface DataAdapter {
   deleteSong(token: string, id: string): Promise<void>
   /** PATCH /api/settings */
   updateSettings(token: string, patch: Partial<Settings>): Promise<void>
+  /** 백그라운드 저장 상태 (GitHub 전용 모드만. 목업은 저장이 바로 끝나므로 없음) */
+  sync?: SaveSync
   /** GitHub 전용 모드 기능 (운영에만) */
   github?: GitHubFeatures
   /** 목업 전용: 샘플 데이터로 초기화 (운영에는 없음) */

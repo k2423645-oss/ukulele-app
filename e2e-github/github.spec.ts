@@ -12,6 +12,9 @@ const fake = async <T,>(page: Page, path: string, data?: unknown): Promise<T> =>
 const files = (page: Page) => fake<string[]>(page, '/__test/files')
 const lastChange = (page: Page) => fake<{ changed: string[]; added: string[]; removed: string[] }>(page, '/__test/last-change')
 const toast = (page: Page, text: string | RegExp) => expect(page.getByRole('status').filter({ hasText: text })).toBeVisible({ timeout: 15_000 })
+/** 상단 저장 상태가 "저장됨"이 될 때까지 (업로드는 백그라운드라 GitHub 를 확인하기 전에 기다린다) */
+const saveStatus = (page: Page) => page.getByRole('status', { name: '저장 상태' })
+const synced = (page: Page) => expect(saveStatus(page)).toHaveText(/저장됨/, { timeout: 15_000 })
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
 
 async function login(page: Page, id: string, pw: string) {
@@ -73,6 +76,7 @@ test('전체 흐름: 처음 설정(가져오기) → 관리자 저장(바뀐 파
   await openStudent(page, /^이준호 남성/)
   await charge(page)
   await toast(page, '10회 충전했어요')
+  await synced(page)
   const ch = await lastChange(page)
   expect(ch.added).toEqual([])
   expect(ch.removed).toEqual([])
@@ -109,6 +113,7 @@ test('공개 저장소 검사: 모든 커밋·파일에 평문 이름·연락처
   await openStudent(page, /^이준호 남성/)
   await charge(page)
   await toast(page, '10회 충전했어요')
+  await synced(page)
 
   const { blobs, messages } = await fake<{ blobs: { path: string; content: string }[]; messages: string[] }>(page, '/__test/all-blobs')
   expect(messages.filter((m) => m !== 'Initial commit').every((m) => m === 'update data')).toBe(true)
@@ -151,6 +156,7 @@ test('토큰 없는 기기는 읽기 전용 → 토큰 등록하면 저장', asy
   await openStudent(p2, /^이준호 남성/)
   await charge(p2)
   await toast(p2, '10회 충전했어요')
+  await synced(p2)
   expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', 'update data'])
   // 토큰은 이 기기에 암호화해서만 보관
   const stored = await p2.evaluate(() => localStorage.getItem('gh:deviceToken'))
@@ -168,6 +174,7 @@ test('비밀번호 재설정 → 새 파일로 옮기고 옛 파일 삭제, 종�
   const pinSheet = page.getByRole('dialog', { name: '비밀번호를 알려 주세요' })
   const pin = (await pinSheet.locator('p[aria-label^="비밀번호"]').innerText()).trim()
   await pinSheet.getByRole('button', { name: '확인' }).click()
+  await synced(page)
   const ch = await lastChange(page)
   expect(ch.changed).toEqual(['admin.enc'])
   expect(ch.added).toHaveLength(1)
@@ -183,6 +190,7 @@ test('비밀번호 재설정 → 새 파일로 옮기고 옛 파일 삭제, 종�
   await sheet.getByRole('radio', { name: '종료' }).click()
   await sheet.getByRole('button', { name: '저장' }).click()
   await toast(page, '저장했어요')
+  await synced(page)
   const ch2 = await lastChange(page)
   expect(ch2.removed).toHaveLength(1)
   expect(ch2.added).toEqual([])
@@ -208,8 +216,104 @@ test('충돌: 그사이 다른 커밋이 있어도 최신본에 다시 적용해
   await fake(page, '/__test/conflict', { n: 1 })
   await charge(page)
   await toast(page, '10회 충전했어요')
+  await synced(page)
   expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', '(다른 곳에서 저장)', 'update data'])
   await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회')
+})
+
+test('연달아 저장: 이어지는 수정은 한 커밋으로, 저장 직후 다시 저장해도 "동시에 저장" 없이 바로 (GitHub ref 응답 60초 캐시)', async ({ page }) => {
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await openStudent(page, /^이준호 남성/)
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await synced(page)
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', 'update data']) // 두 수정이 한 커밋
+  // 저장 직후 또 저장 → 바로 됨. 요청은 tree·commit·ref 3개뿐 (최신 커밋을 다시 묻지 않음)
+  const before = (await fake<string[]>(page, '/__test/requests')).length
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await synced(page)
+  const reqs = (await fake<string[]>(page, '/__test/requests')).slice(before).filter((r) => !r.startsWith('GET /raw/') && !r.includes('/commits/main'))
+  expect(reqs).toEqual(['POST /repos/dev/ukulele-data/git/trees', 'POST /repos/dev/ukulele-data/git/commits', 'PATCH /repos/dev/ukulele-data/git/refs/heads/main'])
+  await expect(page.getByText('동시에 저장')).toHaveCount(0)
+  expect(await fake<string[]>(page, '/__test/log')).toHaveLength(3)
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('34회')
+  await logout(page)
+  await login(page, '이준호', '0002')
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('34회')
+})
+
+test('화면은 즉시 반영, 업로드는 뒤에서: 저장 중… → 저장됨', async ({ page }) => {
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await openStudent(page, /^이준호 남성/)
+  await fake(page, '/__test/latency', { ms: 1500 }) // 느린 GitHub
+  const t = Date.now()
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회')
+  expect(Date.now() - t).toBeLessThan(1500) // 업로드를 기다리지 않음
+  await expect(saveStatus(page)).toHaveText(/저장 중…/)
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data'])
+  await expect(saveStatus(page)).toHaveText(/저장됨/, { timeout: 20_000 })
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', 'update data'])
+})
+
+test('저장 실패 → 상단 "다시 시도" / 앱을 닫았다 열어도 대기 중인 수정을 이어서 저장 (닫을 때 경고)', async ({ page, context }) => {
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+  await openStudent(page, /^이준호 남성/)
+
+  // 1) 실패 → 다시 시도
+  await fake(page, '/__test/fail', { n: 1 })
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await expect(saveStatus(page)).toHaveText(/저장 실패/, { timeout: 15_000 })
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회') // 화면은 그대로
+  await saveStatus(page).getByRole('button', { name: /다시 시도/ }).click()
+  await synced(page)
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data', 'update data'])
+
+  // 2) 올리지 못한 채 새로고침 → 경고, 다시 열면 이어서 저장
+  await fake(page, '/__test/fail', { n: 100 })
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await expect(saveStatus(page)).toHaveText(/저장 실패/, { timeout: 15_000 })
+  const stored = await page.evaluate(() => localStorage.getItem('gh:pending'))
+  expect(stored).toBeTruthy()
+  expect(stored).not.toContain('이준호') // 기기에도 암호화해서만
+  const dialogs: string[] = []
+  page.on('dialog', (d) => {
+    dialogs.push(d.type())
+    void d.accept()
+  })
+  await fake(page, '/__test/fail', { n: 0 })
+  await page.reload()
+  expect(dialogs).toContain('beforeunload')
+  await synced(page)
+  expect(await fake<string[]>(page, '/__test/log')).toHaveLength(3)
+  await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('24회')
+
+  // 3) 탭을 닫았다가 새로 열어 로그인 → 이어서 저장
+  await fake(page, '/__test/fail', { n: 100 })
+  await charge(page)
+  await toast(page, '10회 충전했어요')
+  await expect(saveStatus(page)).toHaveText(/저장 실패/, { timeout: 15_000 })
+  await page.close()
+  await fake(context.pages()[0] ?? (await context.newPage()), '/__test/fail', { n: 0 })
+  const p2 = context.pages()[0] ?? (await context.newPage())
+  await login(p2, GH.adminId, GH.adminPassword)
+  await synced(p2)
+  expect(await fake<string[]>(p2, '/__test/log')).toHaveLength(4)
+  await openStudent(p2, /^이준호 남성/)
+  await expect(p2.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('34회')
+  expect(await p2.evaluate(() => localStorage.getItem('gh:pending'))).toBeNull()
 })
 
 test('빈 데이터로 시작 → 학생 추가 → 학생 로그인, 나중에 설정에서 엑셀 변환 파일 가져오기', async ({ page }) => {
@@ -238,6 +342,7 @@ test('빈 데이터로 시작 → 학생 추가 → 학생 로그인, 나중에 
   await sheet.getByRole('button', { name: '학생 추가' }).click()
   await expect(page.getByRole('dialog', { name: '비밀번호를 알려 주세요' })).toContainText('0007', { timeout: 15_000 })
   await page.getByRole('dialog', { name: '비밀번호를 알려 주세요' }).getByRole('button', { name: '확인' }).click()
+  await synced(page)
   expect((await files(page)).filter((f) => f.startsWith('students/'))).toHaveLength(1)
   await logout(page)
   await login(page, '박서연', '0007')
