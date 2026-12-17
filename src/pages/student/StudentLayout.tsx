@@ -11,7 +11,7 @@ export default function StudentLayout() {
       tabs={[
         { to: '/student', label: '홈', icon: <HomeIcon />, end: true },
         { to: '/student/schedule', label: '일정', icon: <CalendarIcon /> },
-        { to: '/student/songs', label: settings?.labels.songs ?? '레슨곡', icon: <MusicIcon /> },
+        { to: '/student/requests', label: '신청곡', icon: <MusicIcon /> },
         { to: '/student/records', label: '내 기록', icon: <NoteIcon /> },
       ]}
     />

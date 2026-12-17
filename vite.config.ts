@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => {
   const dataRepo = env.VITE_DATA_REPO || (localGithub ? 'dev/ukulele-data' : '')
   const githubApi = env.VITE_GITHUB_API || (localGithub ? fake : 'https://api.github.com')
   const githubRaw = env.VITE_GITHUB_RAW || (localGithub ? `${fake}/raw` : 'https://raw.githubusercontent.com')
+  // 신청곡 Apps Script 웹 앱 주소 (공개돼도 됨, SPEC 7.5). 비어 있으면 신청곡 탭은 "준비 중"
+  const requestsUrl = env.VITE_REQUESTS_URL || (localGithub ? 'http://127.0.0.1:8789/exec' : '')
   if (mode === 'production' && !dataRepo) throw new Error('운영 빌드에는 VITE_DATA_REPO(데이터 저장소, 예: owner/ukulele-data)가 필요해요')
 
   return {
@@ -34,6 +36,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_DATA_REPO': JSON.stringify(dataRepo),
       'import.meta.env.VITE_GITHUB_API': JSON.stringify(githubApi),
       'import.meta.env.VITE_GITHUB_RAW': JSON.stringify(githubRaw),
+      'import.meta.env.VITE_REQUESTS_URL': JSON.stringify(requestsUrl),
     },
     resolve: {
       alias: {
@@ -70,7 +73,7 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     test: {
-      include: ['src/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'tools/**/*.test.mjs'],
       environment: 'node',
     },
   }

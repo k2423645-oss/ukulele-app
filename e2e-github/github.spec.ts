@@ -11,6 +11,7 @@ const fake = async <T,>(page: Page, path: string, data?: unknown): Promise<T> =>
   (await (data === undefined ? page.request.get(`${GH.github}${path}`) : page.request.post(`${GH.github}${path}`, { data }))).json()
 const files = (page: Page) => fake<string[]>(page, '/__test/files')
 const lastChange = (page: Page) => fake<{ changed: string[]; added: string[]; removed: string[] }>(page, '/__test/last-change')
+const noHorizontalScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 const toast = (page: Page, text: string | RegExp) => expect(page.getByRole('status').filter({ hasText: text })).toBeVisible({ timeout: 15_000 })
 /** 상단 저장 상태가 "저장됨"이 될 때까지 (업로드는 백그라운드라 GitHub 를 확인하기 전에 기다린다) */
 const saveStatus = (page: Page) => page.getByRole('status', { name: '저장 상태' })
@@ -56,6 +57,7 @@ async function charge(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await fake(page, '/__test/reset', {})
+  await page.request.post(`${GH.requests}/__test/reset`, { data: {} })
 })
 
 test('전체 흐름: 처음 설정(가져오기) → 관리자 저장(바뀐 파일만) → 학생 로그인(자기 파일만)', async ({ page }) => {
@@ -91,7 +93,7 @@ test('전체 흐름: 처음 설정(가져오기) → 관리자 저장(바뀐 파
   await expect(page).toHaveURL(/#\/student$/)
   await expect(page.getByRole('heading', { name: '이준호님, 안녕하세요' })).toBeVisible()
   await expect(page.getByText('잔여 회차', { exact: true }).locator('..')).toContainText('14회')
-  for (const name of ['일정', '레슨곡', '내 기록']) await tab(page, name)
+  for (const name of ['일정', '신청곡', '내 기록']) await tab(page, name)
   const reqs = (await fake<string[]>(page, '/__test/requests')).slice(before)
   const rawPaths = new Set(reqs.filter((r) => r.startsWith('GET /raw/')).map((r) => r.replace(/^GET \/raw\/[^/]+\/[^/]+\/[^/]+\//, '')))
   expect(rawPaths.has('admin.enc')).toBe(false)
@@ -316,6 +318,126 @@ test('저장 실패 → 상단 "다시 시도" / 앱을 닫았다 열어도 대�
   expect(await p2.evaluate(() => localStorage.getItem('gh:pending'))).toBeNull()
 })
 
+test('신청곡(구글 시트): 학생 신청 → 관리자 키 저장(admin.enc) → 목록·필터·학생별·상태·한마디·삭제 → 학생 화면 반영, GitHub 저장과 별개', async ({ page }) => {
+  const rows = async () => (await (await page.request.get(`${GH.requests}/__test/rows`)).json()) as string[][]
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+
+  // 학생: 신청 (https 검사 → 신청) — GitHub 에는 아무것도 쓰지 않음
+  await login(page, '김하은', '0001')
+  await tab(page, '신청곡')
+  await expect(page.getByText('아직 신청한 곡이 없어요.')).toBeVisible()
+  const before = (await fake<string[]>(page, '/__test/requests')).length
+  await page.getByLabel('곡', { exact: true }).fill('소문의 낙원')
+  await page.getByLabel('아티스트 (선택)').fill('AKMU')
+  await page.getByLabel('참고링크 (선택)').fill('http://youtu.be/abc')
+  await page.getByRole('button', { name: '신청하기' }).click()
+  await expect(page.getByRole('alert')).toContainText('https:// 로 시작하는 주소만')
+  await page.getByLabel('참고링크 (선택)').fill('https://youtu.be/abc')
+  await page.getByRole('button', { name: '신청하기' }).click()
+  await toast(page, '신청했어요')
+  await expect(page.getByLabel('곡', { exact: true })).toHaveValue('')
+  await page.getByLabel('곡', { exact: true }).fill('작은 별')
+  await page.getByRole('button', { name: '신청하기' }).click()
+  await toast(page, '신청했어요')
+  const mine = page.getByRole('list', { name: '내 신청곡' }).getByRole('listitem')
+  await expect(mine).toHaveCount(2)
+  await expect(mine.first()).toContainText('작은 별')
+  await expect(mine.nth(1)).toContainText('신청됨')
+  await expect(mine.nth(1).getByRole('link', { name: '참고링크 열기 ↗' })).toHaveAttribute('target', '_blank')
+  await noHorizontalScroll(page)
+  await page.screenshot({ path: 'test-results/screens/requests-1-student.png', fullPage: true })
+  expect((await fake<string[]>(page, '/__test/requests')).slice(before).filter((r) => !r.startsWith('GET'))).toEqual([]) // GitHub 쓰기 없음
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(['update data'])
+  expect((await rows()).slice(1).map((r) => [r[2], r[3], r[6]])).toEqual([
+    ['김하은', '소문의 낙원', '신청됨'],
+    ['김하은', '작은 별', '신청됨'],
+  ])
+  await logout(page)
+
+  await login(page, '이준호', '0002')
+  await tab(page, '신청곡')
+  await page.getByLabel('곡', { exact: true }).fill('오버 더 레인보우')
+  await page.getByRole('button', { name: '신청하기' }).click()
+  await toast(page, '신청했어요')
+  await expect(page.getByRole('list', { name: '내 신청곡' }).getByRole('listitem')).toHaveText([/오버 더 레인보우/]) // 남의 신청은 안 보임
+  await logout(page)
+
+  // 관리자: 키가 없으면 안내 → 틀린 키 → 맞는 키 (admin.enc 에 암호화 저장, 평문은 저장소에 없음)
+  await login(page, GH.adminId, GH.adminPassword)
+  await tab(page, '신청곡')
+  await expect(page.getByText('신청곡 관리자 키를 먼저 넣어 주세요')).toBeVisible()
+  await page.getByRole('link', { name: '설정으로 가기' }).click()
+  const keyInput = page.getByLabel('신청곡 관리자 키', { exact: true })
+  await keyInput.fill('w'.repeat(32))
+  await page.getByRole('button', { name: '키 저장' }).click()
+  await toast(page, '신청곡 관리자 키를 저장했어요')
+  await page.getByRole('button', { name: '연결 확인' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: '관리자 키가 맞지 않아요' })).toBeVisible()
+  await keyInput.fill(GH.requestsKey)
+  await page.getByRole('button', { name: '키 저장' }).click()
+  await toast(page, '신청곡 관리자 키를 저장했어요')
+  await expect(page.getByLabel('신청곡 관리자 키 상태')).toHaveText(`등록됨 (…${GH.requestsKey.slice(-4)})`)
+  await page.getByRole('button', { name: '연결 확인' }).click()
+  await toast(page, '연결됐어요 · 신청곡 3곡')
+  await synced(page)
+  expect((await lastChange(page)).changed).toEqual(['admin.enc']) // 학생 파일은 그대로 (키는 학생 파일에 없음)
+  const { blobs } = await fake<{ blobs: { content: string }[] }>(page, '/__test/all-blobs')
+  expect(blobs.some((b) => b.content.includes(GH.requestsKey))).toBe(false)
+
+  // 목록 · 필터 · 학생별
+  await tab(page, '신청곡')
+  const list = page.getByRole('list', { name: '신청곡 목록' }).getByRole('listitem')
+  await expect(list).toHaveCount(3)
+  await expect(list.first()).toContainText('이준호')
+  await page.screenshot({ path: 'test-results/screens/requests-2-admin.png', fullPage: true })
+  await page.getByRole('radio', { name: '학생별' }).click()
+  await expect(page.getByRole('region', { name: '김하은 신청곡' }).getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('region', { name: '이준호 신청곡' }).getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('radio', { name: '최근순' }).click()
+
+  // 상태·한마디 수정
+  const logBefore = await fake<string[]>(page, '/__test/log')
+  await page.getByRole('button', { name: '소문의 낙원 관리 (김하은)' }).click()
+  const sheet = page.getByRole('dialog', { name: '신청곡 관리' })
+  await sheet.getByRole('radio', { name: '연습 중' }).click()
+  await sheet.getByLabel('선생님 한마디').fill('좋은 곡이에요!\n다음 주에 같이 쳐 봐요')
+  await page.screenshot({ path: 'test-results/screens/requests-3-admin-sheet.png' })
+  await sheet.getByRole('button', { name: '저장' }).click()
+  await toast(page, '저장했어요')
+  await page.getByRole('radio', { name: /^연습 중 1$/ }).click()
+  await expect(list).toHaveText([/소문의 낙원.*연습 중/])
+  await page.getByRole('radio', { name: /^전체 3$/ }).click()
+  await noHorizontalScroll(page)
+
+  // 삭제
+  await page.getByRole('button', { name: '작은 별 관리 (김하은)' }).click()
+  await page.getByRole('dialog', { name: '신청곡 관리' }).getByRole('button', { name: '삭제' }).click()
+  await page.getByRole('dialog', { name: '신청곡을 지울까요?' }).getByRole('button', { name: '삭제' }).click()
+  await toast(page, '신청곡을 지웠어요')
+  await expect(list).toHaveCount(2)
+  expect((await rows()).slice(1).map((r) => [r[3], r[6], r[7]])).toEqual([
+    ['소문의 낙원', '연습 중', '좋은 곡이에요!\n다음 주에 같이 쳐 봐요'],
+    ['오버 더 레인보우', '신청됨', ''],
+  ])
+  expect(await fake<string[]>(page, '/__test/log')).toEqual(logBefore) // 신청곡 처리는 GitHub 커밋 없음
+  await logout(page)
+
+  // 학생 화면 반영
+  await login(page, '김하은', '0001')
+  await tab(page, '신청곡')
+  await expect(mine).toHaveCount(1)
+  await expect(mine.first()).toContainText('연습 중')
+  await expect(mine.first()).toContainText('다음 주에 같이 쳐 봐요')
+  await page.screenshot({ path: 'test-results/screens/requests-4-student-after.png', fullPage: true })
+  await logout(page)
+
+  // 다시 로그인해도 키가 남아 있음 (admin.enc)
+  await login(page, GH.adminId, GH.adminPassword)
+  await tab(page, '신청곡')
+  await expect(list).toHaveCount(2)
+})
+
 test('빈 데이터로 시작 → 학생 추가 → 학생 로그인, 나중에 설정에서 엑셀 변환 파일 가져오기', async ({ page }) => {
   await setupRepo(page, 'empty')
   await expect(page.getByText('빈 데이터로 시작했어요.')).toBeVisible()
@@ -329,7 +451,6 @@ test('빈 데이터로 시작 → 학생 추가 → 학생 로그인, 나중에 
   await tab(page, '학생')
   await expect(page.getByText('아직 학생이 없어요.')).toBeVisible()
   await tab(page, '설정')
-  await expect(page.getByLabel('곡 메뉴 이름')).toHaveValue('레슨곡') // 기본 설정
   await expect(page.getByRole('switch', { name: '당일 취소 차감' })).toHaveAttribute('aria-checked', 'true')
 
   // 학생 추가 → 학생 파일 1개 생김

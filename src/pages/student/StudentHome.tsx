@@ -53,27 +53,16 @@ export default function StudentHome() {
             <Card className="text-sm text-sub">예정된 수업이 없어요.</Card>
           )}
 
-          <SectionTitle action={<Link to="/student/songs" className={more}>전체 보기 ›</Link>}>
-            이번 주 {q.data.settings.labels.songs}
-          </SectionTitle>
-          {d.songs.thisWeek.length ? (
-            <ul className="space-y-2">
-              {d.songs.thisWeek.slice(0, 2).map((s) => (
-                <li key={s.id}>
-                  <Link to={`/student/songs/${s.id}`} className="flex items-center gap-3 rounded-card bg-card p-4">
-                    <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg">♪</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{s.title}</span>
-                      <span className="block truncate text-sm text-sub">{s.artist || ' '}</span>
-                    </span>
-                    <span aria-hidden className="text-sub">›</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Card className="text-sm text-sub">이번 주 {q.data.settings.labels.songs}이 아직 없어요.</Card>
-          )}
+          {/* 레슨곡은 숨김 (SPEC 5.2) — 대신 신청곡 바로가기 */}
+          <SectionTitle>신청곡</SectionTitle>
+          <Link to="/student/requests" className="flex items-center gap-3 rounded-card bg-card p-4">
+            <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg">♪</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">배우고 싶은 곡이 있나요?</span>
+              <span className="block text-sm text-sub">신청하면 선생님이 확인해요</span>
+            </span>
+            <span aria-hidden className="text-sub">›</span>
+          </Link>
 
           <SectionTitle action={<Link to="/student/records" className={more}>내 기록 ›</Link>}>최근 코멘트</SectionTitle>
           {d.latestComment ? (

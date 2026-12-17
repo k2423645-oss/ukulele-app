@@ -5,6 +5,7 @@ import { sameLoginId } from '../domain/auth'
 import { todaySeoul } from '../domain/date'
 import { OpError } from '../domain/errors'
 import * as ops from '../domain/ops'
+import { cleanRequestsKey } from '../domain/requests'
 import { buildStudentBootstrap } from '../domain/permissions'
 import type { Database, Group, GroupStatus, Profile, Settings, Student, StudentBootstrap } from '../domain/types'
 import { AuthError, LoginError, type AuthSession, type DataAdapter } from './adapter'
@@ -18,6 +19,7 @@ const MOCK_ADMIN_PASSWORD = '1234'
 const STUDENT_TTL = 30 * 24 * 60 * 60 * 1000 // DECISION: D7 — 학생 로그인 유지 30일
 const ADMIN_TTL = 12 * 60 * 60 * 1000
 const DB_KEY = 'mock:db'
+const REQUESTS_KEY = 'mock:requestsKey'
 const LATENCY_MS = 200
 
 // ───────── 저장소 (localStorage) ─────────
@@ -246,6 +248,20 @@ export class MockAdapter implements DataAdapter {
 
   async updateSettings(token: string, patch: Partial<Settings>) {
     await write(token, (d) => ops.updateSettings(d, patch))
+  }
+
+  // 신청곡 관리자 키: 목업은 이 브라우저에만 (운영은 admin.enc 안에 암호화)
+  async getRequestsKey(token: string) {
+    requireAdmin(token)
+    return localStorage.getItem(REQUESTS_KEY)
+  }
+
+  async setRequestsKey(token: string, key: string | null) {
+    await delay()
+    requireAdmin(token)
+    const k = cleanRequestsKey(key)
+    if (k) localStorage.setItem(REQUESTS_KEY, k)
+    else localStorage.removeItem(REQUESTS_KEY)
   }
 
   async resetSampleData(token: string) {

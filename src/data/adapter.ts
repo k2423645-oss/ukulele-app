@@ -127,6 +127,10 @@ export interface DataAdapter {
   deleteSong(token: string, id: string): Promise<void>
   /** PATCH /api/settings */
   updateSettings(token: string, patch: Partial<Settings>): Promise<void>
+  /** 신청곡(Apps Script) 관리자 키 — admin.enc 안에 암호화 보관 (학생 파일·백업에는 없음, SPEC 7.5). 없으면 null */
+  getRequestsKey(token: string): Promise<string | null>
+  /** 신청곡 관리자 키 저장 (null = 지우기). 16자 미만이면 OpError */
+  setRequestsKey(token: string, key: string | null): Promise<void>
   /** 백그라운드 저장 상태 (GitHub 전용 모드만. 목업은 저장이 바로 끝나므로 없음) */
   sync?: SaveSync
   /** GitHub 전용 모드 기능 (운영에만) */

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "fake-github": "node tools/fake-github.mjs",
+    "fake-requests": "node tools/fake-apps-script.mjs",
     "dev:github": "vite --mode github-dev",
     "e2e:github": "playwright test -c playwright.github.config.ts"
   },

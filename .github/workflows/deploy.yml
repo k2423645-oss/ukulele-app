@@ -50,11 +50,13 @@ jobs:
       - name: 운영 빌드 (GitHub 전용 모드)
         env:
           VITE_DATA_REPO: ${{ vars.VITE_DATA_REPO }}
+          # 신청곡 Apps Script 웹 앱 주소 (공개돼도 됨). 비워 두면 신청곡 탭은 "준비 중"
+          VITE_REQUESTS_URL: ${{ vars.VITE_REQUESTS_URL }}
         run: npm run build
 
       - name: 빌드 결과에 목업·가짜 데이터가 없는지 확인
         run: |
-          for pat in 'mock:db' 'MOCK_ADMIN' 'ses_00001' '127.0.0.1:8788' 'fake-dev-token'; do
+          for pat in 'mock:db' 'MOCK_ADMIN' 'ses_00001' '127.0.0.1:8788' '127.0.0.1:8789' 'fake-dev-token' 'fake-requests-admin-key'; do
             if grep -rqF -- "$pat" dist; then echo "::error::운영 빌드에 '$pat' 가 들어 있어요"; exit 1; fi
           done
 

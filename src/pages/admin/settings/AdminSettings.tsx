@@ -8,6 +8,7 @@ import { api } from '../../../data'
 import { useAdminAction, useAdminData } from '../../../data/adminHooks'
 import { LOG_STATUS_LABEL } from '../../../domain/counts'
 import { GitHubSection } from './GitHubSection'
+import { RequestsSection } from './RequestsSection'
 import type { Database, LogStatus } from '../../../domain/types'
 
 const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
@@ -16,7 +17,6 @@ function GeneralForm({ db }: { db: Database }) {
   const run = useAdminAction()
   const s = db.settings
   const [appName, setAppName] = useState(s.appName)
-  const [songsLabel, setSongsLabel] = useState(s.labels.songs)
   const [duration, setDuration] = useState(String(s.defaultDurationMin))
   const [threshold, setThreshold] = useState(String(s.lowRemainingThreshold))
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,6 @@ function GeneralForm({ db }: { db: Database }) {
     await run((t) =>
       api.updateSettings(t, {
         appName,
-        labels: { songs: songsLabel },
         defaultDurationMin: Number(duration),
         lowRemainingThreshold: Number(threshold),
       }),
@@ -34,14 +33,10 @@ function GeneralForm({ db }: { db: Database }) {
   }
   return (
     <Card>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="앱 이름" htmlFor="set-app">
-          <input id="set-app" value={appName} onChange={(e) => setAppName(e.target.value)} className={inputCls} />
-        </Field>
-        <Field label="곡 메뉴 이름" htmlFor="set-label">
-          <input id="set-label" value={songsLabel} onChange={(e) => setSongsLabel(e.target.value)} className={inputCls} />
-        </Field>
-      </div>
+      {/* "곡 메뉴 이름"(labels.songs)은 레슨곡 화면을 숨기면서 뺐다. 값은 데이터에 그대로 둔다 (SPEC 5.3) */}
+      <Field label="앱 이름" htmlFor="set-app">
+        <input id="set-app" value={appName} onChange={(e) => setAppName(e.target.value)} className={inputCls} />
+      </Field>
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Field label="기본 수업 시간(분)" htmlFor="set-dur">
           <input id="set-dur" type="number" inputMode="numeric" min={10} step={10} value={duration} onChange={(e) => setDuration(e.target.value)} className={inputCls} />
@@ -120,6 +115,8 @@ export default function AdminSettings() {
       </div>
 
       <div className="mt-6 lg:mt-0">
+      <RequestsSection />
+
       {api.github && <GitHubSection />}
 
       <SectionTitle>데이터</SectionTitle>
@@ -151,7 +148,7 @@ export default function AdminSettings() {
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
         title="샘플 데이터로 초기화할까요?"
-        message="추가·수정한 일정, 학생, 기록, 레슨곡, 설정이 모두 지워지고 처음 샘플 데이터로 돌아가요. 되돌릴 수 없어요."
+        message="추가·수정한 일정, 학생, 기록, 설정이 모두 지워지고 처음 샘플 데이터로 돌아가요. 되돌릴 수 없어요."
         confirmLabel="초기화"
         onConfirm={reset}
         busy={busy}

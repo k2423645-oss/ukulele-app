@@ -12,10 +12,17 @@ export interface AccessEntry extends StudentAccess {
   salt: string
 }
 
+/** 관리자만 쓰는 비밀 값 — 학생 파일·백업(Database)에는 들어가지 않는다 */
+export interface VaultSecrets {
+  /** 신청곡(Apps Script) 관리자 키 (SPEC 7.5) */
+  requestsKey?: string
+}
+
 /** admin.enc 에 암호화해 넣는 내용 */
 export interface AdminVault {
   db: Database
   access: Record<string, AccessEntry>
+  secrets?: VaultSecrets
 }
 
 /** 학생 파일이 있어야 하는 학생: 종료가 아니고 비밀번호가 있음 (SPEC 3.1) */

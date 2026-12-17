@@ -1,0 +1,229 @@
+/**
+ * 우쿨렐레 앱 — 신청곡 저장소 (구글 시트 + Apps Script 웹 앱)  · SPEC 7.5
+ *
+ * 이 파일은 공개 저장소에 있어요. 관리자 키를 여기에 쓰지 마세요.
+ * 관리자 키는 Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성 "ADMIN_KEY" 에 넣어요 (README 참고).
+ *
+ * 요청: 모두 POST, 본문은 JSON 문자열 (Content-Type: text/plain — 브라우저 CORS 사전 요청이 생기지 않게)
+ *   학생   { action: 'add',  student, title, artist, link }  → 신청 추가 (추가만 가능)
+ *          { action: 'mine', student }                       → 그 학생 이름의 신청 목록
+ *   관리자 { action: 'list',   adminKey }                      → 전체 목록
+ *          { action: 'update', adminKey, id, status?, comment? } → 상태·선생님 한마디 수정
+ *          { action: 'delete', adminKey, id }                 → 삭제
+ * 응답: { ok: true, data } 또는 { ok: false, code, error(한국어 안내) }
+ */
+
+var SHEET_NAME = '신청곡';
+var HEADERS = ['id', '신청일', '학생', '곡', '아티스트', '참고링크', '상태', '선생님 한마디'];
+var COL = { id: 1, date: 2, student: 3, title: 4, artist: 5, link: 6, status: 7, comment: 8 };
+var STATUSES = ['신청됨', '수업 예정', '연습 중', '완료', '보류'];
+var LIMITS = { student: 30, title: 50, artist: 50, link: 300, comment: 200 };
+var DAILY_PER_STUDENT = 10; // 같은 학생 하루 신청 건수
+var DAILY_TOTAL = 200; // 전체 하루 신청 건수 (주소가 공개라 장난 신청이 몰려도 시트가 넘치지 않게)
+var MIN_ADMIN_KEY = 16;
+var TZ = 'Asia/Seoul';
+
+function doGet() {
+  return json_({ ok: true, data: { service: 'song-requests' } });
+}
+
+function doPost(e) {
+  try {
+    var body;
+    try {
+      body = JSON.parse((e && e.postData && e.postData.contents) || '');
+    } catch (err) {
+      throw userError_('BAD_REQUEST', '요청 형식이 맞지 않아요.');
+    }
+    if (!body || typeof body !== 'object') throw userError_('BAD_REQUEST', '요청 형식이 맞지 않아요.');
+    switch (String(body.action || '')) {
+      case 'add':
+        return json_({ ok: true, data: add_(body) });
+      case 'mine':
+        return json_({ ok: true, data: mine_(body) });
+      case 'list':
+        requireAdmin_(body);
+        return json_({ ok: true, data: readAll_() });
+      case 'update':
+        requireAdmin_(body);
+        return json_({ ok: true, data: update_(body) });
+      case 'delete':
+        requireAdmin_(body);
+        return json_({ ok: true, data: remove_(body) });
+      default:
+        throw userError_('BAD_REQUEST', '알 수 없는 요청이에요.');
+    }
+  } catch (err) {
+    if (err && err.userMessage) return json_({ ok: false, code: err.code, error: err.userMessage });
+    return json_({ ok: false, code: 'SERVER', error: '신청곡을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+  }
+}
+
+// ───────── 동작 ─────────
+
+function add_(body) {
+  var student = text_(body.student, '학생 이름', LIMITS.student, true);
+  var title = text_(body.title, '곡', LIMITS.title, true);
+  var artist = text_(body.artist, '아티스트', LIMITS.artist, false);
+  var link = link_(body.link);
+  return withLock_(function () {
+    var now = new Date();
+    var today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+    var rows = readAll_();
+    var todays = rows.filter(function (r) {
+      return r.date.slice(0, 10) === today;
+    });
+    var mine = todays.filter(function (r) {
+      return r.student === student;
+    });
+    if (mine.length >= DAILY_PER_STUDENT) throw userError_('LIMIT', '신청곡은 하루에 ' + DAILY_PER_STUDENT + '곡까지 신청할 수 있어요. 내일 다시 신청해 주세요.');
+    if (todays.length >= DAILY_TOTAL) throw userError_('LIMIT', '오늘은 신청이 많아서 더 받을 수 없어요. 내일 다시 신청해 주세요.');
+    var row = {
+      id: 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 11),
+      date: Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm'),
+      student: student,
+      title: title,
+      artist: artist,
+      link: link,
+      status: STATUSES[0],
+      comment: '',
+    };
+    sheet_().appendRow([row.id, row.date, row.student, row.title, row.artist, row.link, row.status, row.comment].map(cell_));
+    return row;
+  });
+}
+
+function mine_(body) {
+  var student = text_(body.student, '학생 이름', LIMITS.student, true);
+  return readAll_().filter(function (r) {
+    return r.student === student;
+  });
+}
+
+function update_(body) {
+  var id = text_(body.id, 'id', 20, true);
+  var status = body.status === undefined ? null : String(body.status);
+  if (status !== null && STATUSES.indexOf(status) < 0) throw userError_('INVALID', '상태는 ' + STATUSES.join(' · ') + ' 중에서 골라 주세요.');
+  var comment = body.comment === undefined ? null : text_(body.comment, '선생님 한마디', LIMITS.comment, false, true);
+  return withLock_(function () {
+    var found = find_(id);
+    if (status !== null) found.sheet.getRange(found.rowIndex, COL.status).setValue(cell_(status));
+    if (comment !== null) found.sheet.getRange(found.rowIndex, COL.comment).setValue(cell_(comment));
+    if (status !== null) found.row.status = status;
+    if (comment !== null) found.row.comment = comment;
+    return found.row;
+  });
+}
+
+function remove_(body) {
+  var id = text_(body.id, 'id', 20, true);
+  return withLock_(function () {
+    var found = find_(id);
+    found.sheet.deleteRow(found.rowIndex);
+    return { id: id };
+  });
+}
+
+// ───────── 시트 ─────────
+
+function sheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(HEADERS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** 전체 목록 (최근 신청이 위로) */
+function readAll_() {
+  var values = sheet_().getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < values.length; i++) {
+    var r = toRow_(values[i]);
+    if (r.id) out.push(r);
+  }
+  return out.reverse();
+}
+
+function find_(id) {
+  var sh = sheet_();
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][COL.id - 1]) === id) return { sheet: sh, rowIndex: i + 1, row: toRow_(values[i]) };
+  }
+  throw userError_('NOT_FOUND', '신청곡을 찾을 수 없어요. 이미 지워졌을 수 있어요.');
+}
+
+function toRow_(v) {
+  return {
+    id: str_(v[COL.id - 1]),
+    date: v[COL.date - 1] instanceof Date ? Utilities.formatDate(v[COL.date - 1], TZ, 'yyyy-MM-dd HH:mm') : str_(v[COL.date - 1]),
+    student: str_(v[COL.student - 1]),
+    title: str_(v[COL.title - 1]),
+    artist: str_(v[COL.artist - 1]),
+    link: str_(v[COL.link - 1]),
+    status: STATUSES.indexOf(str_(v[COL.status - 1])) >= 0 ? str_(v[COL.status - 1]) : STATUSES[0],
+    comment: str_(v[COL.comment - 1]),
+  };
+}
+
+function str_(v) {
+  return v === null || v === undefined ? '' : String(v);
+}
+
+/** 사용자가 쓴 글은 항상 글자로 저장: 앞에 ' 를 붙이면 시트가 수식(=…)·날짜(3/4)로 바꾸지 않아요 */
+function cell_(v) {
+  return v === '' ? '' : "'" + v;
+}
+
+// ───────── 검사 ─────────
+
+function text_(v, label, max, required, multiline) {
+  var s = v === null || v === undefined ? '' : String(v);
+  s = multiline ? s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ') : s.replace(/[\u0000-\u001F\u007F]/g, ' ');
+  s = s.trim();
+  if (required && !s) throw userError_('REQUIRED', label + '을(를) 입력해 주세요.');
+  if (s.length > max) throw userError_('TOO_LONG', label + '은(는) ' + max + '자까지 쓸 수 있어요.');
+  return s;
+}
+
+function link_(v) {
+  var s = text_(v, '참고링크', LIMITS.link, false);
+  if (s && !/^https:\/\/[^\s\/?#]+\.[^\s]+$/i.test(s)) throw userError_('INVALID', '참고링크는 https:// 로 시작하는 주소만 쓸 수 있어요.');
+  return s;
+}
+
+function requireAdmin_(body) {
+  var key = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY') || '';
+  if (key.length < MIN_ADMIN_KEY) throw userError_('NOT_CONFIGURED', '시트의 스크립트 속성에 관리자 키(ADMIN_KEY)가 아직 없어요.');
+  if (!safeEqual_(String(body.adminKey || ''), key)) throw userError_('FORBIDDEN', '관리자 키가 맞지 않아요. 설정에서 다시 확인해 주세요.');
+}
+
+/** 글자 하나씩 비교 시간을 같게 (키를 한 글자씩 맞혀 보기 어렵게) */
+function safeEqual_(a, b) {
+  var diff = a.length ^ b.length;
+  for (var i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// ───────── 공통 ─────────
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw userError_('BUSY', '신청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.');
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function userError_(code, message) {
+  return { code: code, userMessage: message };
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}

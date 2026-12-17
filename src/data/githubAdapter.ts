@@ -23,10 +23,11 @@ import { todaySeoul } from '../domain/date'
 import { OpError } from '../domain/errors'
 import { cleanGithubToken, connectionMessage } from '../domain/githubToken'
 import * as ops from '../domain/ops'
+import { cleanRequestsKey } from '../domain/requests'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings'
 import type { SessionDraft } from '../domain/recurrence'
 import type { Credit, Database, GroupStatus, Profile, Settings, StudentBootstrap } from '../domain/types'
-import { planStudentFiles, syncAccess, type AdminVault } from '../domain/vault'
+import { planStudentFiles, syncAccess, type AdminVault, type VaultSecrets } from '../domain/vault'
 import { AuthError, LoginError, type AuthSession, type DataAdapter, type GitHubFeatures, type ImportFiles, type SaveState, type SaveSync } from './adapter'
 import { migrate } from './migrate'
 import { noTiming, Timing } from './saveTiming'
@@ -120,7 +121,7 @@ async function loadVault(adminKey: string, sha: string | null): Promise<{ meta: 
   const raw = await decryptJson<AdminVault>(adminKey, ADMIN_PATH, file)
   const db = migrate(raw.db)
   if (!db) throw new OpError('SCHEMA', '데이터 버전이 앱보다 새로워요. 앱을 새로고침해 주세요.')
-  return { meta, vault: { db, access: raw.access ?? {} } }
+  return { meta, vault: { db, access: raw.access ?? {}, secrets: raw.secrets ?? {} } }
 }
 
 // ───────── GitHub 쓰기 (토큰 필요) ─────────
@@ -205,9 +206,10 @@ async function encryptVault(
   db: Database,
   onProgress?: (d: number, t: number) => void,
   tm: Pick<Timing, 'step' | 'info'> = noTiming,
+  secrets: VaultSecrets = prev?.secrets ?? {},
 ) {
   const derive = (id: string, pin: string, m: Meta) => tm.step('학생 키 계산(PBKDF2)', () => deriveStudentAccess(id, pin, m))
-  const vault: AdminVault = { db, access: await syncAccess(db, prev?.access ?? {}, meta, onProgress, derive) }
+  const vault: AdminVault = { db, access: await syncAccess(db, prev?.access ?? {}, meta, onProgress, derive), secrets }
   const plan = await tm.step('바뀐 학생 파일 고르기', () => planStudentFiles(prev, vault))
   const entries: TreeEntry[] = [fileEntry(ADMIN_PATH, await tm.step('암호화(admin.enc)', () => encryptJson(adminKey, ADMIN_PATH, vault)))]
   tm.info('다시 올린 학생 파일 수', plan.write.length)
@@ -278,26 +280,43 @@ const OPS = {
 type Ops = typeof OPS
 type Tail<T extends unknown[]> = T extends [unknown, ...infer R] ? R : never
 type OpArgs<K extends keyof Ops> = Tail<Parameters<Ops[K]>>
-type OpRecord = { [K in keyof Ops]: { kind: K; args: OpArgs<K> } }[keyof Ops]
+type DbRecord = { [K in keyof Ops]: { kind: K; args: OpArgs<K> } }[keyof Ops]
+/** 관리자 비밀 값 바꾸기 (Database 밖, admin.enc 의 secrets) */
+type SecretRecord = { kind: 'setRequestsKey'; args: [string | null] }
+type OpRecord = DbRecord | SecretRecord
 
-function applyOp(db: Database, rec: OpRecord): { db: Database; result: unknown } {
-  return (OPS[rec.kind] as (db: Database, ...a: unknown[]) => { db: Database; result: unknown })(db, ...rec.args)
+/** 화면이 보는 상태 = DB + 관리자 비밀 값 */
+interface State {
+  db: Database
+  secrets: VaultSecrets
 }
 
-/** 기록한 변경을 다른 DB 위에 다시 적용. 더는 맞지 않는 변경(예: 그사이 지워진 학생)은 빼고 센다 */
-function replay(db: Database, list: OpRecord[]) {
-  let cur = db
+function applyOp(state: State, rec: OpRecord): State & { result: unknown } {
+  if (rec.kind === 'setRequestsKey') {
+    const secrets = { ...state.secrets }
+    if (rec.args[0]) secrets.requestsKey = rec.args[0]
+    else delete secrets.requestsKey
+    return { db: state.db, secrets, result: undefined }
+  }
+  const r = (OPS[rec.kind] as (db: Database, ...a: unknown[]) => { db: Database; result: unknown })(state.db, ...rec.args)
+  return { db: r.db, secrets: state.secrets, result: r.result }
+}
+
+/** 기록한 변경을 다른 상태 위에 다시 적용. 더는 맞지 않는 변경(예: 그사이 지워진 학생)은 빼고 센다 */
+function replay(state: State, list: OpRecord[]) {
+  let cur = state
   const kept: OpRecord[] = []
   let dropped = 0
   for (const rec of list) {
     try {
-      cur = applyOp(cur, rec).db
+      const r = applyOp(cur, rec)
+      cur = { db: r.db, secrets: r.secrets }
       kept.push(rec)
     } catch {
       dropped++
     }
   }
-  return { db: cur, kept, dropped }
+  return { ...cur, kept, dropped }
 }
 
 // ───────── 저장 상태 (화면 상단 표시) ─────────
@@ -320,6 +339,8 @@ interface Engine {
   head: Head | null
   vault: AdminVault
   working: Database
+  /** 화면 기준 관리자 비밀 값 (working 과 같은 역할) */
+  secrets: VaultSecrets
   pending: OpRecord[]
   checkedAt: number
 }
@@ -342,6 +363,7 @@ interface PendingFile {
   baseSha: string | null
   ops: OpRecord[]
   db: Database
+  secrets?: VaultSecrets
 }
 
 let persistChain: Promise<void> = Promise.resolve()
@@ -353,7 +375,7 @@ function persistPending(): Promise<void> {
     try {
       if (!eng.pending.length) localStorage.removeItem(PENDING_KEY)
       else {
-        const file: PendingFile = { baseSha: eng.head?.sha ?? null, ops: eng.pending, db: eng.working }
+        const file: PendingFile = { baseSha: eng.head?.sha ?? null, ops: eng.pending, db: eng.working, secrets: eng.secrets }
         localStorage.setItem(PENDING_KEY, JSON.stringify(await encryptJson(eng.key, PENDING_AAD, file)))
       }
     } catch {
@@ -382,16 +404,28 @@ function ensureEngine(key: string): Promise<Engine> {
     // 토큰이 만료됐어도 읽기는 되도록 공개 API 로 대신
     const sha = await headSha(githubToken).catch(() => latestSha())
     const { meta, vault } = await loadVault(key, sha)
-    const eng: Engine = { key, githubToken, meta, head: sha ? { sha, tree: null } : null, vault, working: vault.db, pending: [], checkedAt: Date.now() }
+    const eng: Engine = {
+      key,
+      githubToken,
+      meta,
+      head: sha ? { sha, tree: null } : null,
+      vault,
+      working: vault.db,
+      secrets: vault.secrets ?? {},
+      pending: [],
+      checkedAt: Date.now(),
+    }
     const saved = await readPending(key)
     if (saved?.ops.length) {
       if (sha && saved.baseSha === sha) {
         // 그사이 아무도 저장하지 않았음 → 화면에서 보던 그대로
         eng.working = migrate(saved.db) ?? vault.db
+        eng.secrets = saved.secrets ?? eng.secrets
         eng.pending = saved.ops
       } else {
-        const r = replay(vault.db, saved.ops)
+        const r = replay({ db: vault.db, secrets: eng.secrets }, saved.ops)
         eng.working = r.db
+        eng.secrets = r.secrets
         eng.pending = r.kept
         if (r.dropped) setSaveState({ notice: droppedNotice(r.dropped) })
       }
@@ -421,8 +455,8 @@ async function rebase(eng: Engine, githubToken: string) {
   const sha = await headSha(githubToken)
   if (!sha) throw new OpError('STORAGE', '저장소에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
   const { meta, vault } = await loadVault(eng.key, sha)
-  const r = replay(vault.db, eng.pending)
-  Object.assign(eng, { head: { sha, tree: null }, meta, vault, working: r.db, pending: r.kept })
+  const r = replay({ db: vault.db, secrets: vault.secrets ?? {} }, eng.pending)
+  Object.assign(eng, { head: { sha, tree: null }, meta, vault, working: r.db, secrets: r.secrets, pending: r.kept })
   cacheSettings(r.db.settings)
   setSaveState({ version: saveState.version + 1, ...(r.dropped ? { notice: droppedNotice(r.dropped) } : {}) })
 }
@@ -442,7 +476,7 @@ async function flush(): Promise<void> {
       const count = eng.pending.length
       const db = eng.working
       if (!eng.head) eng.head = { sha: (await headSha(githubToken))!, tree: null }
-      const { vault, entries } = await encryptVault(eng.key, eng.meta, eng.vault, db, undefined, tm)
+      const { vault, entries } = await encryptVault(eng.key, eng.meta, eng.vault, db, undefined, tm, eng.secrets)
       try {
         const head = await commitTree(githubToken, eng.head, entries, tm)
         ownCommits.add(head.sha)
@@ -484,20 +518,25 @@ const sync: SaveSync = {
 }
 
 /** 변경 1건: 이 기기의 데이터에 바로 적용하고 결과를 돌려준 뒤, 업로드는 큐에 (SPEC 7.3) */
-async function enqueue<K extends keyof Ops>(token: string, kind: K, ...args: OpArgs<K>): Promise<ReturnType<Ops[K]>['result']> {
+async function enqueue<K extends keyof Ops | 'setRequestsKey'>(
+  token: string,
+  kind: K,
+  ...args: K extends keyof Ops ? OpArgs<K> : SecretRecord['args']
+): Promise<K extends keyof Ops ? ReturnType<Ops[K]>['result'] : void> {
   const { key } = adminSession(token)
   const eng = await ensureEngine(key)
   eng.githubToken = await deviceToken(key)
   if (!eng.githubToken) throw readOnly()
   const rec = { kind, args } as OpRecord
-  const { db, result } = applyOp(eng.working, rec) // 검증 오류(OpError)는 여기서 바로
+  const { db, secrets, result } = applyOp({ db: eng.working, secrets: eng.secrets }, rec) // 검증 오류(OpError)는 여기서 바로
   eng.working = db
+  eng.secrets = secrets
   eng.pending.push(rec)
   cacheSettings(db.settings)
   setSaveState({ phase: 'saving', unsaved: true, message: undefined })
   await persistPending()
   if (!flushing) scheduleFlush()
-  return result as ReturnType<Ops[K]>['result']
+  return result as K extends keyof Ops ? ReturnType<Ops[K]>['result'] : void
 }
 
 /** 다른 기기에서 저장한 것이 있으면 받기 (대기 중인 변경이 없을 때만) */
@@ -512,14 +551,14 @@ async function refreshFromRemote(eng: Engine) {
   if (!sha || sha === eng.head?.sha || ownCommits.has(sha) || eng.pending.length || flushing) return
   const { meta, vault } = await loadVault(eng.key, sha)
   if (engine !== eng || eng.pending.length || flushing) return
-  Object.assign(eng, { head: { sha, tree: null }, meta, vault, working: vault.db })
+  Object.assign(eng, { head: { sha, tree: null }, meta, vault, working: vault.db, secrets: vault.secrets ?? {} })
   cacheSettings(vault.db.settings)
 }
 
 /** 처음 설정·가져오기처럼 통째로 바꾼 뒤: 대기 중이던 변경은 버리고 새 상태로 */
-function resetEngine(eng: Omit<Engine, 'pending' | 'checkedAt'>) {
+function resetEngine(eng: Omit<Engine, 'pending' | 'checkedAt' | 'secrets'>) {
   clearTimeout(flushTimer)
-  engine = { ...eng, pending: [], checkedAt: Date.now() }
+  engine = { ...eng, secrets: eng.vault.secrets ?? {}, pending: [], checkedAt: Date.now() }
   if (eng.head) ownCommits.add(eng.head.sha)
   localStorage.removeItem(PENDING_KEY)
   cacheSettings(eng.working.settings)
@@ -579,7 +618,7 @@ const github: GitHubFeatures = {
       const sha = await headSha(githubToken)
       const { meta, vault: prev } = await loadVault(key, sha)
       // 전체를 바꿔 넣는다: 새 파일을 만들고 이전 학생 파일은 모두 지움
-      const { vault, entries } = await encryptVault(key, meta, null, db, onProgress)
+      const { vault, entries } = await encryptVault(key, meta, null, db, onProgress, undefined, prev.secrets ?? {}) // 신청곡 키 등은 유지
       const keep = new Set(entries.map((e) => e.path))
       for (const a of Object.values(prev.access)) if (!keep.has(studentPath(a.fileId))) entries.push(removeEntry(studentPath(a.fileId)))
       try {
@@ -744,6 +783,11 @@ export class GitHubAdapter implements DataAdapter {
   saveSong = (t: string, id: string | null, input: ops.SongInput) => enqueue(t, 'saveSong', id, input, nowIso())
   deleteSong = (t: string, id: string) => enqueue(t, 'deleteSong', id)
   updateSettings = (t: string, patch: Partial<Settings>) => enqueue(t, 'updateSettings', patch)
+
+  async getRequestsKey(t: string) {
+    return (await ensureEngine(adminSession(t).key)).secrets.requestsKey ?? null
+  }
+  setRequestsKey = (t: string, key: string | null) => enqueue(t, 'setRequestsKey', cleanRequestsKey(key))
 
   sync = sync
 }

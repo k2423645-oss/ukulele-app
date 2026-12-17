@@ -30,7 +30,7 @@ test('학생 탭 [학생 | 단체반] 전환 · 목록 · 새로고침 유지', 
   await shot(page, 'groups-1-list')
 })
 
-test('단체반 추가 → 일정 추가·레슨곡 대상에 나옴', async ({ page }) => {
+test('단체반 추가 → 일정 추가에 나옴', async ({ page }) => {
   await admin(page)
   await openGroups(page)
   await page.getByRole('button', { name: '단체반 추가' }).click()
@@ -104,7 +104,7 @@ test('명단 변경 → 반영 안 함: 일정 명단은 그대로', async ({ pa
   await expect(page.getByRole('dialog', { name: '수업 처리' }).getByRole('list', { name: '학생별 상태' }).getByRole('listitem')).toHaveCount(2)
 })
 
-test('기록 있는 반은 "사용 안 함" → 일정 추가·레슨곡 대상에서 빠지고 다시 사용 가능', async ({ page }) => {
+test('기록 있는 반은 "사용 안 함" → 일정 추가에서 빠지고 다시 사용 가능', async ({ page }) => {
   await admin(page)
   await openGroups(page)
   await groups(page).first().click()
@@ -125,12 +125,6 @@ test('기록 있는 반은 "사용 안 함" → 일정 추가·레슨곡 대상�
   await page.getByRole('button', { name: '닫기' }).click()
   await day(page, /^12월 5일/).click()
   await expect(dayList(page)).toContainText('토요 합주반') // 지난 기록엔 이름 유지
-
-  await tab(page, '레슨곡')
-  await page.getByRole('button', { name: '레슨곡 추가' }).click()
-  await page.getByRole('radio', { name: '학생·단체반 선택' }).click()
-  await expect(page.getByRole('group', { name: '공개할 학생·단체반' }).getByRole('button', { name: '토요 합주반' })).toHaveCount(0)
-  await page.getByRole('button', { name: '닫기' }).click()
 
   await openGroups(page)
   await groups(page).first().click()

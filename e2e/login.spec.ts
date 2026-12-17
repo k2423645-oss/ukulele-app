@@ -20,7 +20,7 @@ test('학생 김하은 / 0001 → 학생 홈, 관리자 경로 접근 불가', a
   await expect(page).toHaveURL(/#\/student$/)
   await expect(page.getByRole('heading', { name: '김하은님, 안녕하세요' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: '주요 메뉴' })
-  await expect(nav.getByRole('link')).toHaveText(['홈', '일정', '레슨곡', '내 기록'])
+  await expect(nav.getByRole('link')).toHaveText(['홈', '일정', '신청곡', '내 기록'])
   await expect(page.getByRole('button', { name: '추가' })).toHaveCount(0)
 
   await page.goto('/#/admin/students')
@@ -35,7 +35,7 @@ test('관리자 admin / 1234 → 관리자 홈, 로그아웃', async ({ page }) 
   await login(page, 'admin', '1234')
   await expect(page).toHaveURL(/#\/admin$/)
   const nav = page.getByRole('navigation', { name: '주요 메뉴' })
-  await expect(nav.getByRole('link')).toHaveText(['홈', '일정', '학생', '레슨곡', '설정'])
+  await expect(nav.getByRole('link')).toHaveText(['홈', '일정', '학생', '신청곡', '설정'])
   await expect(page.getByRole('button', { name: '추가' })).toBeVisible()
 
   await page.goto('/#/student')

@@ -20,6 +20,8 @@
 │  └─ components/
 ├─ tools/xlsx_to_json.py     ← 초기 DB 변환기 (결과 JSON 은 커밋 금지, 앱에서 가져오기)
 ├─ tools/fake-github.mjs     ← 로컬·E2E 용 가짜 GitHub API
+├─ tools/apps-script/Code.gs ← 신청곡 구글 시트 Apps Script (공개 — 관리자 키는 스크립트 속성 ADMIN_KEY 에만, SPEC 7.5)
+├─ tools/fake-apps-script.mjs ← 로컬·E2E 용 가짜 신청곡 서버 (Code.gs 를 gas-shim 으로 그대로 실행)
 (데이터는 별도 공개 저장소 ukulele-data 에 암호화 파일로만. Worker 설계는 archive/worker 브랜치)
 └─ data-template/학생DB_템플릿.xlsx  ← 빈 템플릿만. 실데이터 채운 파일은 커밋 금지
 ```
