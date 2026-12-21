@@ -175,7 +175,6 @@ export function AttendanceSheet({
                     minRows={NOTE_ROWS}
                     value={comment[id]}
                     onChange={(e) => setComment((c) => ({ ...c, [id]: e.target.value }))}
-                    placeholder="짧게 한두 줄"
                     className={noteTextareaCls}
                   />
                 </li>
@@ -189,7 +188,6 @@ export function AttendanceSheet({
               minRows={NOTE_ROWS}
               value={comment[session.studentIds[0]]}
               onChange={(e) => setComment({ [session.studentIds[0]]: e.target.value })}
-              placeholder="짧게 한두 줄"
               className={noteTextareaCls}
             />
           </CommentFieldBox>

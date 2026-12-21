@@ -358,7 +358,7 @@ export function LogSheet({ d, studentId, log, onClose }: { d: AdminDerived; stud
           <AutoTextarea id="lg-progress" minRows={8} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="카톡 내용을 그대로 붙여 넣어도 돼요" className={textareaCls} />
         </Field>
         <CommentFieldBox htmlFor="lg-comment">
-          <AutoTextarea id="lg-comment" minRows={NOTE_ROWS} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="짧게 한두 줄" className={noteTextareaCls} />
+          <AutoTextarea id="lg-comment" minRows={NOTE_ROWS} value={comment} onChange={(e) => setComment(e.target.value)} className={noteTextareaCls} />
         </CommentFieldBox>
         <PrivateFieldBox htmlFor="lg-private">
           <AutoTextarea id="lg-private" minRows={NOTE_ROWS} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="선생님만 보는 메모" className={noteTextareaCls} />
