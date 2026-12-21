@@ -5,7 +5,7 @@ import { api } from '../../../data'
 import { useAdminAction, type AdminDerived } from '../../../data/adminHooks'
 import { LOG_STATUS_LABEL } from '../../../domain/counts'
 import type { StudentInput } from '../../../domain/ops'
-import { CommentFieldBox, noteTextareaCls, PrivateFieldBox } from '../../../components/LogNotes'
+import { CommentFieldBox, NOTE_ROWS, noteTextareaCls, PrivateFieldBox } from '../../../components/LogNotes'
 import type { LessonLog, LogStatus, Student, StudentStatus } from '../../../domain/types'
 
 export const STATUS_LABEL: Record<StudentStatus, string> = { active: '수강중', paused: '휴강', ended: '종료' }
@@ -358,10 +358,10 @@ export function LogSheet({ d, studentId, log, onClose }: { d: AdminDerived; stud
           <AutoTextarea id="lg-progress" minRows={8} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="카톡 내용을 그대로 붙여 넣어도 돼요" className={textareaCls} />
         </Field>
         <CommentFieldBox htmlFor="lg-comment">
-          <textarea id="lg-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="짧게 한두 줄" className={noteTextareaCls} />
+          <AutoTextarea id="lg-comment" minRows={NOTE_ROWS} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="짧게 한두 줄" className={noteTextareaCls} />
         </CommentFieldBox>
         <PrivateFieldBox htmlFor="lg-private">
-          <textarea id="lg-private" rows={2} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="선생님만 보는 메모" className={noteTextareaCls} />
+          <AutoTextarea id="lg-private" minRows={NOTE_ROWS} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="선생님만 보는 메모" className={noteTextareaCls} />
         </PrivateFieldBox>
       </Sheet>
       <ConfirmSheet open={confirmDel} onClose={() => setConfirmDel(false)} title="기록을 삭제할까요?" message="삭제하면 되돌릴 수 없어요. 횟수도 다시 계산돼요." confirmLabel="삭제" onConfirm={del} busy={busy} />

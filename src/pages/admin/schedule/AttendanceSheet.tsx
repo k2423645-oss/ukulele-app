@@ -7,7 +7,7 @@ import { LOG_STATUS_LABEL } from '../../../domain/counts'
 import { addMinutes, formatKoreanDate } from '../../../domain/date'
 import type { AttendanceEntry } from '../../../domain/ops'
 import type { LogStatus, Session } from '../../../domain/types'
-import { CommentFieldBox, noteTextareaCls, PrivateFieldBox } from '../../../components/LogNotes'
+import { CommentFieldBox, NOTE_ROWS, noteTextareaCls, PrivateFieldBox } from '../../../components/LogNotes'
 import { sessionTitle } from './sessionUi'
 
 const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
@@ -169,10 +169,10 @@ export function AttendanceSheet({
                   <label htmlFor={`at-comment-${id}`} className="mb-1 block text-xs font-semibold text-brown">
                     {d.nameOf(id)}
                   </label>
-                  <textarea
+                  <AutoTextarea
                     id={`at-comment-${id}`}
                     aria-label={`${d.nameOf(id)} 코멘트`}
-                    rows={2}
+                    minRows={NOTE_ROWS}
                     value={comment[id]}
                     onChange={(e) => setComment((c) => ({ ...c, [id]: e.target.value }))}
                     placeholder="짧게 한두 줄"
@@ -184,9 +184,9 @@ export function AttendanceSheet({
           </CommentFieldBox>
         ) : (
           <CommentFieldBox htmlFor="at-comment">
-            <textarea
+            <AutoTextarea
               id="at-comment"
-              rows={2}
+              minRows={NOTE_ROWS}
               value={comment[session.studentIds[0]]}
               onChange={(e) => setComment({ [session.studentIds[0]]: e.target.value })}
               placeholder="짧게 한두 줄"
@@ -195,7 +195,7 @@ export function AttendanceSheet({
           </CommentFieldBox>
         )}
         <PrivateFieldBox htmlFor="at-private">
-          <textarea id="at-private" rows={2} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="선생님만 보는 메모" className={noteTextareaCls} />
+          <AutoTextarea id="at-private" minRows={NOTE_ROWS} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="선생님만 보는 메모" className={noteTextareaCls} />
         </PrivateFieldBox>
       </Sheet>
       <ConfirmSheet

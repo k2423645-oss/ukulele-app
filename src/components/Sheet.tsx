@@ -1,4 +1,33 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+
+/**
+ * 모바일 키보드가 올라오면 보이는 영역(visualViewport)만큼만 시트 바깥 틀을 잡는다.
+ * fixed 요소는 키보드 뒤로 깔리기 때문에, 이렇게 해야 하단 저장 버튼과 입력 중인 칸이 가려지지 않는다.
+ */
+function useVisualViewportBox(open: boolean): CSSProperties | undefined {
+  const [box, setBox] = useState<CSSProperties>()
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!open || !vv) return
+    const update = () => {
+      const covered = window.innerHeight - vv.height - vv.offsetTop
+      // 키보드가 없으면(가려진 높이 거의 0) 기본 inset-0 그대로
+      setBox(covered > 1 || vv.offsetTop > 1 ? { top: vv.offsetTop, height: vv.height, bottom: 'auto' } : undefined)
+      // 영역이 줄어들면 입력 중인 칸을 다시 보이게
+      const el = document.activeElement as HTMLElement | null
+      if (el && /^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName)) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' }))
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      setBox(undefined)
+    }
+  }, [open])
+  return box
+}
 import { createPortal } from 'react-dom'
 import type { Scope } from '../domain/recurrence'
 
@@ -18,6 +47,7 @@ export function Sheet({
 }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  const vvBox = useVisualViewportBox(open)
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
@@ -34,7 +64,7 @@ export function Sheet({
   }, [open, onClose])
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" style={vvBox} data-testid="sheet-frame">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
       <div
         ref={panel}
@@ -42,7 +72,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col rounded-t-[24px] bg-card outline-none lg:max-h-[85dvh] lg:max-w-[520px] lg:rounded-[24px] lg:shadow-2xl"
+        className="relative flex max-h-[92%] w-full max-w-[480px] flex-col rounded-t-[24px] bg-card outline-none lg:max-h-[85%] lg:max-w-[520px] lg:rounded-[24px] lg:shadow-2xl"
       >
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 id={titleId} className="text-lg font-bold">

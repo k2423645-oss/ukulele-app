@@ -73,5 +73,8 @@ export function PrivateFieldBox({ htmlFor, children }: { htmlFor: string; childr
   )
 }
 
+/** 코멘트·비공개 메모 입력칸 기본 줄 수 (예전 2줄의 약 2배 높이, 내용이 길면 AutoTextarea 가 더 늘린다) */
+export const NOTE_ROWS = 5
+
 /** 상자 안 입력칸 (회색 바탕 대신 흰 바탕) */
 export const noteTextareaCls = 'w-full rounded-lg bg-card px-3 py-2.5 text-[15px] outline-none ring-primary focus:ring-2'
