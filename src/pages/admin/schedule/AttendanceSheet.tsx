@@ -7,6 +7,7 @@ import { LOG_STATUS_LABEL } from '../../../domain/counts'
 import { addMinutes, formatKoreanDate } from '../../../domain/date'
 import type { AttendanceEntry } from '../../../domain/ops'
 import type { LogStatus, Session } from '../../../domain/types'
+import { CommentFieldBox, noteTextareaCls, PrivateFieldBox } from '../../../components/LogNotes'
 import { sessionTitle } from './sessionUi'
 
 const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
@@ -161,12 +162,11 @@ export function AttendanceSheet({
           />
         </Field>
         {isGroup ? (
-          <div className="field mt-4">
-            <p className="mb-1.5 text-sm font-medium text-sub">학생별 코멘트 (그 학생에게만 보여요)</p>
+          <CommentFieldBox hint="학생별로 그 학생에게만 보여요">
             <ul className="space-y-2">
               {session.studentIds.map((id) => (
                 <li key={id}>
-                  <label htmlFor={`at-comment-${id}`} className="mb-1 block text-xs font-semibold text-text">
+                  <label htmlFor={`at-comment-${id}`} className="mb-1 block text-xs font-semibold text-brown">
                     {d.nameOf(id)}
                   </label>
                   <textarea
@@ -176,27 +176,27 @@ export function AttendanceSheet({
                     value={comment[id]}
                     onChange={(e) => setComment((c) => ({ ...c, [id]: e.target.value }))}
                     placeholder="짧게 한두 줄"
-                    className={`${textareaCls} text-[15px]`}
+                    className={noteTextareaCls}
                   />
                 </li>
               ))}
             </ul>
-          </div>
+          </CommentFieldBox>
         ) : (
-          <Field label="코멘트 (학생에게 보여요)" htmlFor="at-comment">
+          <CommentFieldBox htmlFor="at-comment">
             <textarea
               id="at-comment"
               rows={2}
               value={comment[session.studentIds[0]]}
               onChange={(e) => setComment({ [session.studentIds[0]]: e.target.value })}
               placeholder="짧게 한두 줄"
-              className={`${textareaCls} text-[15px]`}
+              className={noteTextareaCls}
             />
-          </Field>
+          </CommentFieldBox>
         )}
-        <Field label="비공개 메모 (선생님만)" htmlFor="at-private">
-          <textarea id="at-private" rows={2} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className={textareaCls} />
-        </Field>
+        <PrivateFieldBox htmlFor="at-private">
+          <textarea id="at-private" rows={2} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="선생님만 보는 메모" className={noteTextareaCls} />
+        </PrivateFieldBox>
       </Sheet>
       <ConfirmSheet
         open={confirmReset}

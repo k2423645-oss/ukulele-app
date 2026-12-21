@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Card } from '../../../components/Card'
+import { CommentBox, NotesDivider, PrivateNoteBox } from '../../../components/LogNotes'
 import { logBadge } from '../../../components/SessionCard'
 import { btn, ConfirmSheet } from '../../../components/Sheet'
 import { Badge, EmptyState, ErrorState, ProgressBar, SectionTitle, SkeletonCards, Stat } from '../../../components/ui'
@@ -178,8 +179,9 @@ export default function AdminStudentDetail() {
                     </span>
                   </span>
                   {log.progress && <span className="mt-1 block line-clamp-3 whitespace-pre-wrap break-words text-[15px]">{log.progress}</span>}
-                  {log.comment && <span className="mt-1 block line-clamp-2 whitespace-pre-wrap break-words text-sm text-sub">{log.comment}</span>}
-                  {log.privateNote && <span className="mt-1 block text-sm text-brown">🔒 {log.privateNote}</span>}
+                  {log.progress && (log.comment.trim() || log.privateNote?.trim()) && <NotesDivider />}
+                  {log.comment.trim() && <CommentBox text={log.comment.trim()} clampLines={3} />}
+                  {log.privateNote?.trim() && <PrivateNoteBox text={log.privateNote.trim()} />}
                 </button>
               </li>
             ))}

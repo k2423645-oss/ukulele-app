@@ -20,12 +20,29 @@ function formatDate(date, tz, fmt) {
 }
 
 /**
- * @param {{ adminKey?: string, now?: () => Date }} opts
- * @returns {{ post: (body: unknown) => any, get: () => any, rows: () => string[][], setAdminKey: (k: string) => void }}
+ * @param {{ adminKey?: string, now?: () => Date, cache?: boolean }} opts  cache: false 면 CacheService 가 없는 것처럼
+ * @returns {{ post: (body: unknown) => any, get: () => any, rows: () => string[][], setAdminKey: (k: string) => void, sheetReads: () => number, editCell: (row: number, col: number, v: string) => void }}
  */
 export function loadCodeGs(opts = {}) {
   let adminKey = opts.adminKey ?? null
   const sheets = new Map()
+  let reads = 0
+  const clock = () => (opts.now ? opts.now() : new Date()).getTime()
+  // CacheService 흉내: 문자열만, 만료 시간(초), 100KB 넘으면 오류
+  const store = new Map()
+  const scriptCache = {
+    get: (k) => {
+      const e = store.get(k)
+      if (!e) return null
+      if (e.until <= clock()) return void store.delete(k), null
+      return e.v
+    },
+    put: (k, v, sec = 600) => {
+      if (String(v).length > 100_000) throw new Error('Argument too large')
+      store.set(k, { v: String(v), until: clock() + sec * 1000 })
+    },
+    remove: (k) => void store.delete(k),
+  }
   const makeSheet = () => {
     const data = []
     return {
@@ -33,7 +50,7 @@ export function loadCodeGs(opts = {}) {
       getLastRow: () => data.length,
       appendRow: (row) => void data.push(row.map(stored)),
       setFrozenRows: () => {},
-      getDataRange: () => ({ getValues: () => data.map((r) => [...r]) }),
+      getDataRange: () => ({ getValues: () => (reads++, data.map((r) => [...r])) }),
       getRange: (row, col) => ({ setValue: (v) => void (data[row - 1][col - 1] = stored(v)) }),
       deleteRow: (row) => void data.splice(row - 1, 1),
     }
@@ -61,6 +78,7 @@ export function loadCodeGs(opts = {}) {
       }),
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'ADMIN_KEY' ? adminKey : null) }) },
+    CacheService: opts.cache === false ? undefined : { getScriptCache: () => scriptCache },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -74,5 +92,8 @@ export function loadCodeGs(opts = {}) {
     get: () => JSON.parse(context.doGet({}).text),
     rows: () => sheets.get('신청곡')?.data.map((r) => [...r]) ?? [],
     setAdminKey: (k) => void (adminKey = k),
+    sheetReads: () => reads,
+    /** 시트를 직접 고친 것처럼 (캐시를 거치지 않음). row·col 은 1부터 */
+    editCell: (row, col, v) => void (sheets.get('신청곡').data[row - 1][col - 1] = v),
   }
 }

@@ -1,12 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { useProfile } from '../../auth/AuthContext'
+import { sessionStore, useProfile } from '../../auth/AuthContext'
 import { Card } from '../../components/Card'
 import { btn } from '../../components/Sheet'
 import { useToast } from '../../components/Toast'
 import { Field, inputCls } from '../../components/form'
 import { Badge, EmptyState, SectionTitle, SkeletonCards } from '../../components/ui'
 import { requestsApi, requestsEnabled } from '../../data/requests'
+import { useMyRequests } from '../../data/requestsQueries'
 import { OpError } from '../../domain/errors'
 import { REQUEST_LIMITS, REQUEST_TONE, REQUESTS_PER_DAY, requestInputProblem, type SongRequest } from '../../domain/requests'
 
@@ -20,6 +20,31 @@ export function RequestsNotReady() {
       <p className="mt-2 font-semibold">신청곡은 준비 중이에요</p>
       <p className="mt-1 text-sm text-sub">곧 배우고 싶은 곡을 여기서 신청할 수 있어요.</p>
     </Card>
+  )
+}
+
+/**
+ * 목록 위 작은 상태 줄: 기기에 저장해 둔 목록을 보여 주면서 뒤에서 새로 받는 중이면 "새로고침 중",
+ * 새로 받지 못했으면 "최신 목록을 받지 못했어요 · 다시 시도"
+ */
+export function RefreshLine({ refreshing, staleError, onRetry }: { refreshing: boolean; staleError: boolean; onRetry: () => unknown }) {
+  // 줄 높이는 항상 같게 — 나타났다 사라져도 아래 목록이 움직이지 않게
+  return (
+    <div role="status" className="-mt-1 mb-1 flex h-6 items-center justify-end gap-1.5 text-xs text-sub">
+      {refreshing ? (
+        <>
+          <span aria-hidden className="size-3 animate-spin rounded-full border-2 border-sub/40 border-t-sub" />
+          새로고침 중
+        </>
+      ) : staleError ? (
+        <>
+          최신 목록을 받지 못했어요
+          <button type="button" className="h-6 px-1 font-semibold text-primary" onClick={() => onRetry()}>
+            다시 시도
+          </button>
+        </>
+      ) : null}
+    </div>
   )
 }
 
@@ -53,15 +78,14 @@ export function RequestItem({ r, extra }: { r: SongRequest; extra?: ReactNode })
 /** 학생 신청곡 탭 (SPEC 5.2·7.5): 신청(추가만) + 내 신청 목록 */
 export default function StudentRequests() {
   const profile = useProfile()
-  const qc = useQueryClient()
   const toast = useToast()
   const [title, setTitle] = useState('')
   const [artist, setArtist] = useState('')
   const [link, setLink] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const key = ['requests', 'mine', profile.name]
-  const q = useQuery({ queryKey: key, queryFn: () => requestsApi.mine(profile.name), enabled: requestsEnabled, staleTime: 30_000 })
+  // 기기에 저장해 둔 목록을 먼저 보여 주고 뒤에서 새로 받는다 (로그인 직후 레이아웃에서 미리 불러옴)
+  const q = useMyRequests(profile.name, sessionStore())
 
   if (!requestsEnabled)
     return (
@@ -79,7 +103,7 @@ export default function StudentRequests() {
     setBusy(true)
     try {
       const added = await requestsApi.add(profile.name, input)
-      qc.setQueryData<SongRequest[]>(key, (old) => [added, ...(old ?? [])])
+      q.set((old) => [added, ...old])
       setTitle('')
       setArtist('')
       setLink('')
@@ -128,6 +152,7 @@ export default function StudentRequests() {
       </Card>
 
       <SectionTitle>내 신청곡</SectionTitle>
+      <RefreshLine refreshing={q.refreshing} staleError={q.staleError} onRetry={q.refetch} />
       {q.isPending ? (
         <SkeletonCards count={2} />
       ) : q.isError ? (
@@ -137,7 +162,7 @@ export default function StudentRequests() {
             다시 시도
           </button>
         </Card>
-      ) : q.data.length ? (
+      ) : q.data?.length ? (
         <ul className="space-y-2" aria-label="내 신청곡">
           {q.data.map((r) => (
             <li key={r.id}>

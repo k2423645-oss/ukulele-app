@@ -503,3 +503,68 @@ test('토큰에 한글·띄어쓰기가 섞이면 "인터넷 연결" 대신 분�
   await page.getByRole('button', { name: '암호화해서 올리기' }).click()
   await expect(page.getByText('설정을 마쳤어요.')).toBeVisible({ timeout: 30_000 })
 })
+
+test('신청곡 빠르게: 로그인 직후 미리 불러오기 → 기기에 저장한 목록(관리자는 암호화)을 즉시 보여 주고 뒤에서 "새로고침 중" → 갱신, 학생은 로그아웃하면 지움', async ({ page }) => {
+  const req = (data: unknown) => page.request.post(`${GH.requests}/exec`, { data: JSON.stringify(data), headers: { 'Content-Type': 'text/plain' } })
+  const calls = async () => (await (await page.request.get(`${GH.requests}/__test/calls`)).json()) as string[]
+  const latency = (ms: number) => page.request.post(`${GH.requests}/__test/latency`, { data: { ms } })
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await req({ action: 'add', student: '김하은', title: '소문의 낙원' })
+
+  // 관리자 키 등록
+  await login(page, GH.adminId, GH.adminPassword)
+  await tab(page, '설정')
+  await page.getByLabel('신청곡 관리자 키', { exact: true }).fill(GH.requestsKey)
+  await page.getByRole('button', { name: '키 저장' }).click()
+  await toast(page, '신청곡 관리자 키를 저장했어요')
+  await synced(page)
+  await logout(page)
+  // 메모리·기기 저장본 없이 새로 시작 (앱을 새로 연 것처럼)
+  await page.evaluate(() => localStorage.removeItem('rq:all'))
+  await page.reload()
+
+  // 1) 관리자 로그인 직후: 신청곡 탭을 열기 전에 목록을 받아 둔다
+  const n0 = (await calls()).length
+  await login(page, GH.adminId, GH.adminPassword)
+  await expect(page).toHaveURL(/#\/admin$/)
+  await expect.poll(async () => (await calls()).slice(n0)).toContain('list')
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('rq:all'))).toBe(true)
+  await latency(3000)
+  await tab(page, '신청곡')
+  const list = page.getByRole('list', { name: '신청곡 목록' }).getByRole('listitem')
+  await expect(list).toHaveText([/소문의 낙원/], { timeout: 1000 }) // 서버를 기다리지 않음
+
+  // 기기 저장본은 관리자 키로 암호화 — 이름·곡이 평문으로 없음
+  const stored = (await page.evaluate(() => localStorage.getItem('rq:all')))!
+  for (const plain of ['김하은', '소문의 낙원', GH.requestsKey]) expect(stored).not.toContain(plain)
+
+  // 2) 새로고침(메모리 비움) + 그사이 새 신청: 저장본을 바로 보여 주고 "새로고침 중" → 새 목록으로
+  await latency(0)
+  await req({ action: 'add', student: '이준호', title: '작은 별' })
+  await latency(3000)
+  await page.reload()
+  await expect(list).toHaveText([/소문의 낙원/], { timeout: 2500 })
+  await expect(page.getByRole('status').filter({ hasText: '새로고침 중' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/screens/requests-4-admin-refreshing.png', fullPage: true })
+  await noHorizontalScroll(page)
+  await expect(list).toHaveText([/작은 별/, /소문의 낙원/], { timeout: 10_000 })
+  await expect(page.getByRole('status').filter({ hasText: '새로고침 중' })).toHaveCount(0)
+
+  await latency(0)
+  await logout(page)
+  await page.reload()
+
+  // 4) 학생: 로그인 직후 "내 신청곡" 미리 불러오기 → 탭을 열면 바로
+  const n1 = (await calls()).length
+  await login(page, '김하은', '0001')
+  await expect(page).toHaveURL(/#\/student$/)
+  await expect.poll(async () => (await calls()).slice(n1)).toContain('mine')
+  await latency(3000)
+  await tab(page, '신청곡')
+  const mine = page.getByRole('list', { name: '내 신청곡' }).getByRole('listitem')
+  await expect(mine).toHaveText([/소문의 낙원/], { timeout: 1000 })
+  await latency(0)
+  await logout(page)
+  expect(await page.evaluate(() => localStorage.getItem('rq:mine') ?? sessionStorage.getItem('rq:mine'))).toBeNull()
+})

@@ -85,3 +85,79 @@ describe('Code.gs 신청곡', () => {
     expect(r.data.id).not.toBe('r0')
   })
 })
+
+describe('Code.gs 목록 캐시 (CacheService 30초)', () => {
+  const list = (gs) => gs.post({ action: 'list', adminKey: KEY }).data
+  const mine = (gs, student = '김하은') => gs.post({ action: 'mine', student }).data
+
+  it('연속 조회는 시트를 다시 읽지 않음, 30초가 지나면 다시 읽음', () => {
+    let now = new Date('2026-12-21T10:00:00+09:00')
+    const gs = loadCodeGs({ adminKey: KEY, now: () => now })
+    add(gs)
+    const r0 = gs.sheetReads()
+    expect(list(gs)).toHaveLength(1)
+    expect(gs.sheetReads()).toBe(r0 + 1)
+    list(gs)
+    mine(gs)
+    mine(gs, '이준호')
+    expect(gs.sheetReads()).toBe(r0 + 1) // 관리자 목록·학생 목록 모두 같은 캐시
+    now = new Date(now.getTime() + 31_000)
+    list(gs)
+    expect(gs.sheetReads()).toBe(r0 + 2)
+  })
+
+  it('신청·수정·삭제 직후에는 캐시를 비워서 바로 최신 목록', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    expect(list(gs)).toEqual([])
+    expect(mine(gs)).toEqual([]) // 빈 목록도 캐시됨
+    const id = add(gs).data.id
+    expect(mine(gs).map((r) => r.title)).toEqual(['소문의 낙원'])
+    expect(list(gs)).toHaveLength(1)
+
+    gs.post({ action: 'update', adminKey: KEY, id, status: '완료', comment: '잘했어요' })
+    expect(mine(gs)[0]).toMatchObject({ status: '완료', comment: '잘했어요' })
+    expect(list(gs)[0]).toMatchObject({ status: '완료' })
+
+    gs.post({ action: 'delete', adminKey: KEY, id })
+    expect(mine(gs)).toEqual([])
+    expect(list(gs)).toEqual([])
+  })
+
+  it('하루 신청 건수는 캐시가 아니라 시트로 셈', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    for (let i = 0; i < 10; i++) {
+      list(gs) // 매번 캐시를 채워 둬도
+      expect(add(gs, { title: `곡 ${i}` }).ok).toBe(true)
+    }
+    expect(add(gs, { title: '11번째' })).toMatchObject({ ok: false, code: 'LIMIT' })
+  })
+
+  it('시트를 직접 고친 내용은 30초 안에는 캐시, 그 뒤에 보임', () => {
+    let now = new Date('2026-12-21T10:00:00+09:00')
+    const gs = loadCodeGs({ adminKey: KEY, now: () => now })
+    add(gs)
+    expect(list(gs)[0].status).toBe('신청됨')
+    gs.editCell(2, 7, '수업 예정')
+    expect(list(gs)[0].status).toBe('신청됨')
+    now = new Date(now.getTime() + 30_000)
+    expect(list(gs)[0].status).toBe('수업 예정')
+  })
+
+  it('CacheService 를 못 써도(없음·한도 초과) 시트에서 그대로 동작', () => {
+    const gs = loadCodeGs({ adminKey: KEY, cache: false })
+    add(gs)
+    expect(list(gs)).toHaveLength(1)
+    expect(mine(gs)).toHaveLength(1)
+
+    let now = new Date('2026-12-20T10:00:00+09:00')
+    const big = loadCodeGs({ adminKey: KEY, now: () => now })
+    for (let i = 0; i < 260; i++) {
+      if (i === 150) now = new Date('2026-12-21T10:00:00+09:00') // 하루 200건 제한을 넘지 않게 이틀에 나눠서
+      expect(add(big, { student: `학생${i}`, title: '가'.repeat(50), link: 'https://a.com/' + 'x'.repeat(280) }).ok).toBe(true)
+    }
+    const reads = big.sheetReads()
+    expect(list(big)).toHaveLength(260) // 100KB 넘음 → 캐시에 못 넣어도 목록은 정상
+    list(big)
+    expect(big.sheetReads()).toBe(reads + 2)
+  })
+})

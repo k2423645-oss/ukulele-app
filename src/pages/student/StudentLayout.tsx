@@ -1,9 +1,11 @@
 import { AppShell } from '../../components/AppShell'
 import { CalendarIcon, HomeIcon, MusicIcon, NoteIcon } from '../../components/icons'
 import { useSettings } from '../../data/hooks'
+import { usePrefetchMyRequests } from '../../data/requestsQueries'
 
 export default function StudentLayout() {
   const { data: settings } = useSettings()
+  usePrefetchMyRequests() // 신청곡 탭을 열기 전에 미리
   return (
     <AppShell
       appName={settings?.appName ?? ''}

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useProfile } from '../../auth/AuthContext'
 import { Card } from '../../components/Card'
+import { CommentBox } from '../../components/LogNotes'
 import { SessionCard } from '../../components/SessionCard'
 import { ErrorState, ProgressBar, SectionTitle, SkeletonCards, Stat } from '../../components/ui'
 import { useStudentBootstrap } from '../../data/hooks'
@@ -71,9 +72,7 @@ export default function StudentHome() {
               {firstLine(d.latestComment.log.progress) && (
                 <p className="mt-1 truncate text-[15px] font-semibold">{firstLine(d.latestComment.log.progress)}</p>
               )}
-              {d.latestComment.log.comment.trim() && (
-                <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-sub">{d.latestComment.log.comment.trim()}</p>
-              )}
+              {d.latestComment.log.comment.trim() && <CommentBox text={d.latestComment.log.comment.trim()} clampLines={3} />}
             </Card>
           ) : (
             <Card className="text-sm text-sub">아직 받은 코멘트가 없어요.</Card>

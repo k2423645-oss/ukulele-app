@@ -11,6 +11,10 @@
  *          { action: 'update', adminKey, id, status?, comment? } → 상태·선생님 한마디 수정
  *          { action: 'delete', adminKey, id }                 → 삭제
  * 응답: { ok: true, data } 또는 { ok: false, code, error(한국어 안내) }
+ *
+ * 목록 캐시: 전체 목록을 CacheService 에 30초 보관 (시트를 매번 읽지 않아 응답이 빨라져요).
+ *   신청·수정·삭제 때는 바로 캐시를 비워서 앱에는 항상 최신 목록이 보여요.
+ *   시트를 직접 고친 내용은 최대 30초 뒤에 앱에 보여요.
  */
 
 var SHEET_NAME = '신청곡';
@@ -22,6 +26,8 @@ var DAILY_PER_STUDENT = 10; // 같은 학생 하루 신청 건수
 var DAILY_TOTAL = 200; // 전체 하루 신청 건수 (주소가 공개라 장난 신청이 몰려도 시트가 넘치지 않게)
 var MIN_ADMIN_KEY = 16;
 var TZ = 'Asia/Seoul';
+var CACHE_SECONDS = 30; // 목록 캐시 시간
+var CACHE_GEN = 'rows-gen'; // 캐시 세대: 쓰기 때마다 새 값 → 그 전에 읽던 목록은 다시 쓰이지 않음
 
 function doGet() {
   return json_({ ok: true, data: { service: 'song-requests' } });
@@ -69,7 +75,7 @@ function add_(body) {
   return withLock_(function () {
     var now = new Date();
     var today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
-    var rows = readAll_();
+    var rows = readSheet_(); // 하루 건수는 캐시가 아니라 시트에서
     var todays = rows.filter(function (r) {
       return r.date.slice(0, 10) === today;
     });
@@ -89,6 +95,7 @@ function add_(body) {
       comment: '',
     };
     sheet_().appendRow([row.id, row.date, row.student, row.title, row.artist, row.link, row.status, row.comment].map(cell_));
+    invalidate_();
     return row;
   });
 }
@@ -111,6 +118,7 @@ function update_(body) {
     if (comment !== null) found.sheet.getRange(found.rowIndex, COL.comment).setValue(cell_(comment));
     if (status !== null) found.row.status = status;
     if (comment !== null) found.row.comment = comment;
+    invalidate_();
     return found.row;
   });
 }
@@ -120,6 +128,7 @@ function remove_(body) {
   return withLock_(function () {
     var found = find_(id);
     found.sheet.deleteRow(found.rowIndex);
+    invalidate_();
     return { id: id };
   });
 }
@@ -136,8 +145,58 @@ function sheet_() {
   return sh;
 }
 
-/** 전체 목록 (최근 신청이 위로) */
+/**
+ * 전체 목록 (최근 신청이 위로) — 30초 캐시.
+ * 세대(CACHE_GEN)를 먼저 읽고 시트를 읽은 뒤 그 세대 이름으로 넣는다.
+ * 그 사이에 쓰기가 있었으면 세대가 바뀌어 있어서, 이전 목록은 다시 읽히지 않는다.
+ */
 function readAll_() {
+  var cache = cache_();
+  if (!cache) return readSheet_();
+  var gen, hit;
+  try {
+    gen = cache.get(CACHE_GEN);
+    if (!gen) {
+      gen = Utilities.getUuid();
+      cache.put(CACHE_GEN, gen, 21600); // 6시간 (최대)
+    }
+    hit = cache.get('rows-' + gen);
+    if (hit) return JSON.parse(hit);
+  } catch (err) {
+    return readSheet_(); // 캐시가 잠시 안 되면 시트에서
+  }
+  var rows = readSheet_();
+  try {
+    cache.put('rows-' + gen, JSON.stringify(rows), CACHE_SECONDS);
+  } catch (err) {
+    // 목록이 캐시 한도(100KB)보다 크면 캐시 없이
+  }
+  return rows;
+}
+
+/** 신청·수정·삭제 뒤: 캐시 비우기 (새 세대로 바꾸고 이전 목록 삭제) */
+function invalidate_() {
+  var cache = cache_();
+  if (!cache) return;
+  try {
+    var old = cache.get(CACHE_GEN);
+    cache.put(CACHE_GEN, Utilities.getUuid(), 21600);
+    if (old) cache.remove('rows-' + old);
+  } catch (err) {
+    // 캐시가 잠시 안 되면 30초 뒤 저절로 비워짐
+  }
+}
+
+function cache_() {
+  try {
+    return CacheService.getScriptCache();
+  } catch (err) {
+    return null;
+  }
+}
+
+/** 시트에서 바로 읽기 (최근 신청이 위로) */
+function readSheet_() {
   var values = sheet_().getDataRange().getValues();
   var out = [];
   for (var i = 1; i < values.length; i++) {

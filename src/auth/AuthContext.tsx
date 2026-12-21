@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from '../data'
 import type { AuthSession } from '../data/adapter'
+import { clearMine } from '../data/requestsCache'
 import type { Profile } from '../domain/types'
 
 const TOKEN_KEY = 'ukulele:token'
@@ -20,6 +21,10 @@ const Ctx = createContext<AuthContextValue | null>(null)
 
 function readStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
+}
+/** 로그인 정보와 같은 곳(로그인 유지 = localStorage, 아니면 탭을 닫을 때까지) — 학생 신청곡 목록 저장용 */
+export function sessionStore(): Storage {
+  return localStorage.getItem(TOKEN_KEY) ? localStorage : sessionStorage
 }
 function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
@@ -59,6 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearToken()
+    // 기기에 저장해 둔 학생 신청곡 목록도 지운다 (관리자 목록은 관리자 키로 암호화돼 있어 그대로 둠)
+    clearMine(localStorage)
+    clearMine(sessionStorage)
     setState({ status: 'guest' })
   }, [])
 

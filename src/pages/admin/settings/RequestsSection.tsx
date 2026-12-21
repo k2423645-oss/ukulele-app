@@ -10,7 +10,7 @@ import { useAdminAction } from '../../../data/adminHooks'
 import { requestsApi, requestsEnabled } from '../../../data/requests'
 import { OpError } from '../../../domain/errors'
 import { newRequestsKey } from '../../../domain/requests'
-import { useRequestsKey } from '../requests/AdminRequests'
+import { useRequestsKey } from '../../../data/requestsQueries'
 
 /** 설정 → 신청곡 (SPEC 7.5): Apps Script 관리자 키를 admin.enc 안에 암호화 저장 */
 export function RequestsSection() {

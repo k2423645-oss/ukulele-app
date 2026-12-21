@@ -1,4 +1,3 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../../components/Card'
@@ -6,20 +5,13 @@ import { btn, ConfirmSheet, Sheet } from '../../../components/Sheet'
 import { useToast } from '../../../components/Toast'
 import { AutoTextarea, Field, Segmented, textareaCls } from '../../../components/form'
 import { EmptyState, SectionTitle, SkeletonCards } from '../../../components/ui'
-import { api } from '../../../data'
-import { useToken } from '../../../data/adminHooks'
 import { requestsApi, requestsEnabled, RequestsKeyError } from '../../../data/requests'
+import { useAllRequests, useRequestsKey } from '../../../data/requestsQueries'
 import { OpError } from '../../../domain/errors'
 import { REQUEST_LIMITS, REQUEST_STATUSES, type RequestStatus, type SongRequest } from '../../../domain/requests'
-import { RequestItem, RequestsNotReady } from '../../student/StudentRequests'
+import { RefreshLine, RequestItem, RequestsNotReady } from '../../student/StudentRequests'
 
 const errorText = (e: unknown) => (e instanceof OpError ? e.message : '신청곡을 처리하지 못했어요. 다시 시도해 주세요.')
-
-/** 신청곡 관리자 키 (admin.enc 안) */
-export function useRequestsKey() {
-  const token = useToken()
-  return useQuery({ queryKey: ['requestsKey', token], queryFn: () => api.getRequestsKey(token), enabled: !!token })
-}
 
 /** 상태 고르기 (줄바꿈되는 칩) */
 function StatusPicker({ value, onChange }: { value: RequestStatus; onChange: (s: RequestStatus) => void }) {
@@ -41,21 +33,21 @@ function StatusPicker({ value, onChange }: { value: RequestStatus; onChange: (s:
   )
 }
 
-function EditSheet({ r, adminKey, onClose }: { r: SongRequest; adminKey: string; onClose: () => void }) {
-  const qc = useQueryClient()
+type SetList = (fn: (old: SongRequest[]) => SongRequest[]) => void
+
+function EditSheet({ r, adminKey, setList, onClose }: { r: SongRequest; adminKey: string; setList: SetList; onClose: () => void }) {
   const toast = useToast()
   const [status, setStatus] = useState<RequestStatus>(r.status)
   const [comment, setComment] = useState(r.comment)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const key = ['requests', 'all', adminKey]
 
   const save = async () => {
     if (comment.trim().length > REQUEST_LIMITS.comment) return toast(`선생님 한마디는 ${REQUEST_LIMITS.comment}자까지 쓸 수 있어요.`, 'error')
     setBusy(true)
     try {
       const updated = await requestsApi.update(adminKey, r.id, { status, comment: comment.trim() })
-      qc.setQueryData<SongRequest[]>(key, (old) => old?.map((x) => (x.id === r.id ? updated : x)))
+      setList((old) => old.map((x) => (x.id === r.id ? updated : x)))
       toast('저장했어요')
       onClose()
     } catch (e) {
@@ -69,7 +61,7 @@ function EditSheet({ r, adminKey, onClose }: { r: SongRequest; adminKey: string;
     setBusy(true)
     try {
       await requestsApi.remove(adminKey, r.id)
-      qc.setQueryData<SongRequest[]>(key, (old) => old?.filter((x) => x.id !== r.id))
+      setList((old) => old.filter((x) => x.id !== r.id))
       toast('신청곡을 지웠어요')
       onClose()
     } catch (e) {
@@ -128,13 +120,8 @@ function EditSheet({ r, adminKey, onClose }: { r: SongRequest; adminKey: string;
 export default function AdminRequests() {
   const k = useRequestsKey()
   const adminKey = k.data ?? null
-  const q = useQuery({
-    queryKey: ['requests', 'all', adminKey],
-    queryFn: () => requestsApi.list(adminKey!),
-    enabled: requestsEnabled && !!adminKey,
-    staleTime: 30_000,
-    retry: (n, e) => !(e instanceof RequestsKeyError) && n < 1,
-  })
+  // 기기에 저장해 둔 목록(관리자 키로 암호화)을 먼저 보여 주고 뒤에서 새로 받는다. 로그인 직후 레이아웃에서 미리 불러옴
+  const q = useAllRequests(adminKey)
   const [filter, setFilter] = useState<RequestStatus | 'all'>('all')
   const [view, setView] = useState<'recent' | 'student'>('recent')
   const [editing, setEditing] = useState<SongRequest | null>(null)
@@ -161,8 +148,8 @@ export default function AdminRequests() {
         </Card>
       </div>
     )
-  if (q.isPending) return <SkeletonCards count={3} />
-  if (q.isError)
+  if (q.isPending || !q.data && !q.isError) return <SkeletonCards count={3} />
+  if (q.isError || !q.data)
     return (
       <div>
         {title}
@@ -198,6 +185,7 @@ export default function AdminRequests() {
   return (
     <div>
       {title}
+      <RefreshLine refreshing={q.refreshing} staleError={q.staleError} onRetry={q.refetch} />
       <div className="-mx-5 overflow-x-auto px-5 pb-1">
         <div role="radiogroup" aria-label="상태 필터" className="flex w-max gap-2">
           {(['all', ...REQUEST_STATUSES] as const).map((s) => (
@@ -244,7 +232,7 @@ export default function AdminRequests() {
           </section>
         ))
       )}
-      {editing && adminKey && <EditSheet key={editing.id} r={editing} adminKey={adminKey} onClose={() => setEditing(null)} />}
+      {editing && adminKey && <EditSheet key={editing.id} r={editing} adminKey={adminKey} setList={q.set} onClose={() => setEditing(null)} />}
     </div>
   )
 }

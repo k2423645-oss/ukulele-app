@@ -51,11 +51,11 @@ test('예시 글 붙여 넣기: 관리자 수업 처리 · 기록 추가 → 학
   const sheet = page.getByRole('dialog', { name: '수업 처리' })
   const long = `${EXAMPLE}\n\n복습\n- C 코드\n- Am 코드\n- 다운 스트로크\n참고 영상 ${LINK}`
   await sheet.getByLabel('수업 내용').fill(long)
-  await sheet.getByLabel(/^코멘트/).fill('다음 시간엔 꼭꼭숨어라 끝까지!')
+  await sheet.getByLabel('💬 선생님 코멘트').fill('다음 시간엔 꼭꼭숨어라 끝까지!')
   await expectGrown(page, '수업 내용')
   // 코멘트 칸은 수업 내용 아래
   const yProgress = (await sheet.getByLabel('수업 내용').boundingBox())!.y
-  const yComment = (await sheet.getByLabel(/^코멘트/).boundingBox())!.y
+  const yComment = (await sheet.getByLabel('💬 선생님 코멘트').boundingBox())!.y
   expect(yComment).toBeGreaterThan(yProgress)
   await noHorizontalScroll(page)
   await shot(page, 'content-2-admin-attendance')

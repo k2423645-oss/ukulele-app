@@ -1,9 +1,11 @@
 import { AppShell } from '../../components/AppShell'
 import { CalendarIcon, GearIcon, HomeIcon, MusicIcon, UsersIcon } from '../../components/icons'
 import { useSettings } from '../../data/hooks'
+import { usePrefetchAdminRequests } from '../../data/requestsQueries'
 
 export default function AdminLayout() {
   const { data: settings } = useSettings()
+  usePrefetchAdminRequests() // 신청곡 탭을 열기 전에 미리
   return (
     <AppShell
       appName={settings?.appName ?? ''}

@@ -84,7 +84,7 @@ test('상세: 회차 충전 추가·삭제, 수동 기록 추가·수정·삭제
   await add.getByLabel('날짜').fill('2026-12-02')
   await add.getByLabel('수업 내용').fill('C 코드')
   await add.getByLabel(/코멘트/).fill('처음인데 잘했어요')
-  await add.getByLabel(/비공개 메모/).fill('손톱이 길어요')
+  await add.getByLabel(/비공개/).fill('손톱이 길어요')
   await add.getByRole('button', { name: '저장' }).click()
   await toast(page, '저장했어요')
   const logs = page.getByRole('list', { name: '학습 현황' }).getByRole('listitem')

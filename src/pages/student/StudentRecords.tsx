@@ -1,5 +1,6 @@
 import { Card } from '../../components/Card'
 import { RichText } from '../../components/RichText'
+import { CommentBox, NotesDivider } from '../../components/LogNotes'
 import { logBadge } from '../../components/SessionCard'
 import { Badge, EmptyState, ErrorState, ProgressBar, SectionTitle, SkeletonCards, Stat } from '../../components/ui'
 import { useStudentBootstrap } from '../../data/hooks'
@@ -8,7 +9,7 @@ import { formatDotDate, formatKoreanDate } from '../../domain/date'
 import { useStudentDerived } from './useStudentData'
 
 /**
- * 회차 1건: 수업 내용(줄바꿈·링크 그대로) + 그 아래 코멘트(작게, 접지 않음).
+ * 회차 1건: 수업 내용(줄바꿈·링크 그대로) + 구분선 + 선생님 코멘트(연분홍 상자, 접지 않음).
  * 가장 최근 회차는 모두 펼치고, 지난 회차는 수업 내용을 4줄까지만 보이고 "더보기".
  */
 function LogItem({ item, latest }: { item: NumberedLog; latest: boolean }) {
@@ -31,10 +32,10 @@ function LogItem({ item, latest }: { item: NumberedLog; latest: boolean }) {
         </div>
       )}
       {comment && (
-        <div className="mt-2 rounded-xl bg-bg px-3 py-2" aria-label="코멘트">
-          <p className="mb-0.5 text-xs font-semibold text-brown">코멘트</p>
-          <RichText text={comment} className="text-sm leading-relaxed text-sub" />
-        </div>
+        <>
+          {progress && <NotesDivider />}
+          <CommentBox text={comment} rich />
+        </>
       )}
     </li>
   )
