@@ -6,8 +6,9 @@ import sessions from '../../seed/sessions.json'
 import settings from '../../seed/settings.json'
 import songs from '../../seed/songs.json'
 import students from '../../seed/students.json'
+import { normalizeLog } from '../domain/ops'
 import { normalizeSettings } from '../domain/settings'
-import type { Database, Settings } from '../domain/types'
+import type { Database, LessonLog, Settings } from '../domain/types'
 
 /** 매번 새 복사본 (목업에서 수정해도 원본 모듈이 바뀌지 않도록) */
 export function seedDatabase(): Database {
@@ -15,7 +16,7 @@ export function seedDatabase(): Database {
     students,
     groups,
     sessions,
-    lessonLogs,
+    lessonLogs: (lessonLogs as LessonLog[]).map(normalizeLog),
     credits,
     songs,
     settings: normalizeSettings(settings as Partial<Settings>),

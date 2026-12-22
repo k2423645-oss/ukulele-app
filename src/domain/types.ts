@@ -63,6 +63,12 @@ export interface LessonLog {
   comment: string
   privateNote?: string
   imported: boolean
+  /** 회차 표기 직접 입력(예: "체험"). 비어 있으면 자동 번호 (schemaVersion 4) */
+  label?: string
+  /** 회차 번호·수업 횟수에서 제외 (schemaVersion 4, 기본 false) */
+  excludeFromCount?: boolean
+  /** 상태와 상관없이 잔여 회차를 차감하지 않음 (schemaVersion 4, 기본 false) */
+  noDeduct?: boolean
   createdAt?: string
   updatedAt?: string
 }

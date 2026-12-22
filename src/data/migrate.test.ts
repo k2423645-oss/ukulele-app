@@ -36,7 +36,7 @@ describe('v2 → v3: 학생 비밀번호 해시 → 원문', () => {
     v2.students[2].phone = ''
     v2.students[2].guardianPhone = ''
     const m = migrate(v2)!
-    expect(m.settings.schemaVersion).toBe(3)
+    expect(m.settings.schemaVersion).toBe(SCHEMA_VERSION)
     expect(m.students.map((s) => s.pin)).toEqual(['0001', '9999', null])
   })
 })
@@ -53,5 +53,25 @@ describe('설정 빠진 항목 채우기', () => {
     expect(m.settings.labels).toEqual({ songs: '레슨곡' })
     expect(m.settings.deductRules).toEqual({ completed: true, same_day_cancel: false, advance_cancel: false, no_show: true, makeup_done: true })
     expect(m.settings.appName).toBe('내 앱')
+  })
+})
+
+describe('v3 → v4: 수업 기록 회차 표기·제외·차감 안 함', () => {
+  it('필드가 없는 기록은 기본값으로, 있는 값과 다른 내용은 그대로', () => {
+    const v3 = seedDatabase() as Database
+    v3.settings.schemaVersion = 3
+    for (const l of v3.lessonLogs) {
+      delete l.label
+      delete l.excludeFromCount
+      delete l.noDeduct
+    }
+    v3.lessonLogs[0].label = '체험'
+    v3.lessonLogs[0].noDeduct = true
+    const before = v3.lessonLogs.map((l) => l.comment)
+    const m = migrate(v3)!
+    expect(m.settings.schemaVersion).toBe(4)
+    expect(m.lessonLogs[0]).toMatchObject({ label: '체험', excludeFromCount: false, noDeduct: true })
+    expect(m.lessonLogs.slice(1).every((l) => l.label === '' && l.excludeFromCount === false && l.noDeduct === false)).toBe(true)
+    expect(m.lessonLogs.map((l) => l.comment)).toEqual(before)
   })
 })

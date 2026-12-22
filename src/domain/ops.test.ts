@@ -216,6 +216,26 @@ describe('학생', () => {
     const edited = saveLog(add, log.id, { ...log, status: 'no_show' }, NOW)
     expect(edited.lessonLogs.find((l) => l.id === log.id)!.status).toBe('no_show')
   })
+
+  it('회차 표기·제외·차감 안 함 저장 (빠지면 기본값, 표기 앞뒤 공백 제거)', () => {
+    const plain = saveLog(base(), null, { studentId: 's_002', date: '2026-12-02', status: 'completed', progress: '', comment: '', privateNote: '' }, NOW)
+    expect(plain.lessonLogs.at(-1)).toMatchObject({ label: '', excludeFromCount: false, noDeduct: false })
+    const trial = saveLog(
+      base(),
+      null,
+      { studentId: 's_002', date: '2026-12-02', status: 'completed', progress: '', comment: '', privateNote: '', label: ' 체험 ', excludeFromCount: true, noDeduct: true },
+      NOW,
+    )
+    expect(trial.lessonLogs.at(-1)).toMatchObject({ label: '체험', excludeFromCount: true, noDeduct: true })
+    expect(counts(trial, 's_002')).toEqual(counts(base(), 's_002'))
+  })
+
+  it('수업 처리도 학생별로 회차 표기·제외·차감 안 함을 저장', () => {
+    const id = base().sessions.find((s) => s.state === 'scheduled' && s.studentIds.length === 1)!.id
+    const sid = base().sessions.find((s) => s.id === id)!.studentIds[0]
+    const db = applyAttendance(base(), id, [{ studentId: sid, status: 'completed', progress: '', comment: '', privateNote: '', label: '체험', noDeduct: true }], NOW)
+    expect(db.lessonLogs.find((l) => l.sessionId === id)).toMatchObject({ label: '체험', excludeFromCount: false, noDeduct: true })
+  })
 })
 
 describe('레슨곡 · 설정', () => {

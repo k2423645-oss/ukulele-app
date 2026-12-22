@@ -166,18 +166,24 @@ export default function AdminStudentDetail() {
       {logs.length ? (
         <Card>
           <ul className="divide-y divide-black/5" aria-label="학습 현황">
-            {logs.map(({ log, number }) => (
+            {logs.map(({ log, label }) => (
               <li key={log.id}>
                 <button type="button" onClick={() => setOpen({ log })} className="block w-full py-3 text-left first:pt-0">
                   <span className="flex items-center gap-2">
-                    {number !== null && <span className="font-bold">{number}회차</span>}
-                    <span className={number !== null ? 'text-sm text-sub' : 'font-semibold'}>{formatKoreanDate(log.date)}</span>
-                    <span className="ml-auto flex gap-1">
+                    {label !== null && <span className="min-w-0 break-words font-bold">{label}</span>}
+                    <span className={`shrink-0 whitespace-nowrap ${label !== null ? 'text-sm text-sub' : 'font-semibold'}`}>{formatKoreanDate(log.date)}</span>
+                    <span className="ml-auto flex shrink-0 gap-1">
                       {log.imported && <Badge tone="neutral">이전 기록</Badge>}
                       {!log.sessionId && !log.imported && <Badge tone="neutral">수동</Badge>}
                       {logBadge(log.status)}
                     </span>
                   </span>
+                  {!log.imported && (log.excludeFromCount || log.noDeduct) && (
+                    <span className="mt-1 flex gap-1" aria-label="회차 계산">
+                      {log.excludeFromCount && <Badge tone="neutral">회차 제외</Badge>}
+                      {log.noDeduct && <Badge tone="neutral">차감 안 함</Badge>}
+                    </span>
+                  )}
                   {log.progress && <span className="mt-1 block line-clamp-3 whitespace-pre-wrap break-words text-[15px]">{log.progress}</span>}
                   {log.progress && (log.comment.trim() || log.privateNote?.trim()) && <NotesDivider />}
                   {log.comment.trim() && <CommentBox text={log.comment.trim()} clampLines={3} />}

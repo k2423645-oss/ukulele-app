@@ -87,6 +87,20 @@ export interface AttendanceEntry {
   progress: string
   comment: string
   privateNote: string
+  /** 회차 표기·회차 번호 제외·차감 안 함 (없으면 기본값) */
+  label?: string
+  excludeFromCount?: boolean
+  noDeduct?: boolean
+}
+
+/** 기록의 회차 표기·제외·차감 안 함 값 정리 (빠지면 기본값) */
+function logFlags(e: { label?: string; excludeFromCount?: boolean; noDeduct?: boolean }) {
+  return { label: (e.label ?? '').trim(), excludeFromCount: !!e.excludeFromCount, noDeduct: !!e.noDeduct }
+}
+
+/** 수업 기록의 v4 필드 기본값 채우기 (있는 값은 유지) — 데이터 변환·seed 공용 */
+export function normalizeLog(l: LessonLog): LessonLog {
+  return { ...l, label: l.label ?? '', excludeFromCount: l.excludeFromCount ?? false, noDeduct: l.noDeduct ?? false }
 }
 
 const CANCEL: ReadonlySet<LogStatus> = new Set(['same_day_cancel', 'advance_cancel'])
@@ -104,7 +118,7 @@ export function applyAttendance(db: Database, sessionId: string, entries: readon
 
   for (const e of entries) {
     const existing = next.lessonLogs.find((l) => l.sessionId === sessionId && l.studentId === e.studentId)
-    const fields = { status: e.status, progress: e.progress.trim(), comment: e.comment.trim(), privateNote: e.privateNote.trim() }
+    const fields = { status: e.status, progress: e.progress.trim(), comment: e.comment.trim(), privateNote: e.privateNote.trim(), ...logFlags(e) }
     if (existing) Object.assign(existing, fields, { date: session.date, updatedAt: nowIso })
     else
       next.lessonLogs.push({
@@ -288,12 +302,12 @@ export function deleteCredit(db: Database, id: string): Database {
 
 // ───────── 수업 기록 (수동) ─────────
 
-export type LogInput = Pick<LessonLog, 'studentId' | 'date' | 'status' | 'progress' | 'comment' | 'privateNote'>
+export type LogInput = Pick<LessonLog, 'studentId' | 'date' | 'status' | 'progress' | 'comment' | 'privateNote' | 'label' | 'excludeFromCount' | 'noDeduct'>
 
 export function saveLog(db: Database, id: string | null, input: LogInput, nowIso: string): Database {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new OpError('BAD_DATE', '날짜를 확인해 주세요.')
   const next = clone(db)
-  const fields = { ...input, progress: input.progress.trim(), comment: input.comment.trim(), privateNote: (input.privateNote ?? '').trim() }
+  const fields = { ...input, progress: input.progress.trim(), comment: input.comment.trim(), privateNote: (input.privateNote ?? '').trim(), ...logFlags(input) }
   if (id) {
     const l = next.lessonLogs.find((x) => x.id === id)
     if (!l) throw new OpError('NOT_FOUND', '기록을 찾을 수 없어요.')

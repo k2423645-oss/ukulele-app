@@ -13,15 +13,15 @@ import { useStudentDerived } from './useStudentData'
  * 가장 최근 회차는 모두 펼치고, 지난 회차는 수업 내용을 4줄까지만 보이고 "더보기".
  */
 function LogItem({ item, latest }: { item: NumberedLog; latest: boolean }) {
-  const { log, number } = item
+  const { log, label } = item
   const comment = log.comment.trim()
   const progress = log.progress.trim()
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex items-center gap-2">
-        {number !== null && <span className="font-bold">{number}회차</span>}
-        <span className={number !== null ? 'text-sm text-sub' : 'font-semibold'}>{formatKoreanDate(log.date)}</span>
-        <span className="ml-auto flex gap-1">
+        {label !== null && <span className="min-w-0 break-words font-bold">{label}</span>}
+        <span className={`shrink-0 whitespace-nowrap ${label !== null ? 'text-sm text-sub' : 'font-semibold'}`}>{formatKoreanDate(log.date)}</span>
+        <span className="ml-auto flex shrink-0 gap-1">
           {log.imported && <Badge tone="neutral">이전 기록</Badge>}
           {logBadge(log.status)}
         </span>

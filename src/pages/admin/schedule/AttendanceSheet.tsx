@@ -9,6 +9,7 @@ import type { AttendanceEntry } from '../../../domain/ops'
 import type { LogStatus, Session } from '../../../domain/types'
 import { CommentFieldBox, NOTE_ROWS, noteTextareaCls, PrivateFieldBox } from '../../../components/LogNotes'
 import { sessionTitle } from './sessionUi'
+import { LogCountFields, logCountOf, type LogCountValue } from '../../../components/LogCountFields'
 
 const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
 
@@ -18,6 +19,7 @@ const STATUSES = Object.keys(LOG_STATUS_LABEL) as LogStatus[]
  * - 단체: 학생별 상태(기본 "수업 완료") + 공통 수업 내용(반 전체 적용) + 학생별 코멘트 + 비공개 메모
  * - 데이터 필드 이름은 progress 그대로, 화면 라벨만 "수업 내용"
  * - 단체의 옛 기록(공통+개인 코멘트가 합쳐 저장됨)은 학생별 코멘트 칸에 그대로 보인다
+ * - 회차 표기(비우면 자동 번호)·회차 번호에서 제외·잔여 회차 차감 안 함 — 학생별, 상태 바로 아래
  * - 사전 취소가 있으면 "저장하고 보강 일정 잡기"
  * - 이미 처리한 수업은 "수정"으로 열린다
  */
@@ -47,6 +49,10 @@ export function AttendanceSheet({
   const [comment, setComment] = useState<Record<string, string>>(() =>
     Object.fromEntries(session.studentIds.map((id) => [id, logOf(id)?.comment ?? ''])),
   )
+  // 학생별 회차 표기·제외·차감 안 함
+  const [count, setCount] = useState<Record<string, LogCountValue>>(() =>
+    Object.fromEntries(session.studentIds.map((id) => [id, logCountOf(logOf(id))])),
+  )
   const [progress, setProgress] = useState(logs[0]?.progress ?? '')
   const [privateNote, setPrivateNote] = useState(logs[0]?.privateNote ?? '')
   const [busy, setBusy] = useState(false)
@@ -61,6 +67,7 @@ export function AttendanceSheet({
       progress,
       comment: comment[id] ?? '',
       privateNote,
+      ...count[id],
     }))
 
   const save = async (thenMakeup: boolean) => {
@@ -108,7 +115,7 @@ export function AttendanceSheet({
           {formatKoreanDate(session.date)} {session.start}~{addMinutes(session.start, session.durationMin)} · {sessionTitle(session, d)}
         </p>
 
-        {!isGroup ? (
+        {!isGroup && (
           <div role="radiogroup" aria-label="수업 상태" className="grid grid-cols-3 gap-2">
             {STATUSES.map((st) => {
               const id = session.studentIds[0]
@@ -127,7 +134,15 @@ export function AttendanceSheet({
               )
             })}
           </div>
-        ) : (
+        )}
+        {!isGroup && (
+          <LogCountFields
+            idPrefix="at-count"
+            value={count[session.studentIds[0]]}
+            onChange={(v) => setCount({ [session.studentIds[0]]: v })}
+          />
+        )}
+        {isGroup && (
           <ul className="divide-y divide-black/5 rounded-xl bg-bg px-3" aria-label="학생별 상태">
             {session.studentIds.map((id) => (
               <li key={id} className="py-2.5">
@@ -146,6 +161,13 @@ export function AttendanceSheet({
                     ))}
                   </select>
                 </div>
+                <LogCountFields
+                  idPrefix={`at-count-${id}`}
+                  compact
+                  name={d.nameOf(id)}
+                  value={count[id]}
+                  onChange={(v) => setCount((c) => ({ ...c, [id]: v }))}
+                />
               </li>
             ))}
           </ul>

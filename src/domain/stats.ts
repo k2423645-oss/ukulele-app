@@ -1,6 +1,6 @@
 // 관리자 홈 집계 (SPEC 5.3) — 금액 항목 없음
 import { addMinutes } from './date'
-import { computeCounts } from './counts'
+import { computeCounts, isDeducted } from './counts'
 import type { Database, LessonLog, LogStatus, Session, Student } from './types'
 
 /**
@@ -73,7 +73,7 @@ export function monthReport(db: Database, ym: string): MonthReport {
     .map((log) => ({
       log,
       student: students.get(log.studentId)!,
-      deducted: db.settings.deductRules[log.status],
+      deducted: isDeducted(log, db.settings.deductRules),
       makeup:
         (log.sessionId && db.sessions.find((s) => s.makeupOf === log.sessionId && s.studentIds.includes(log.studentId))) || null,
     }))

@@ -1,5 +1,5 @@
 // 저장된 데이터 스키마 올리기 (settings.schemaVersion). Worker도 data/*.json 을 읽을 때 같은 함수를 쓴다.
-import { pinFromPhones } from '../domain/ops'
+import { normalizeLog, pinFromPhones } from '../domain/ops'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings'
 import type { Database, Group } from '../domain/types'
 
@@ -22,6 +22,11 @@ export function migrate(raw: Database): Database | null {
     // v3: 학생 비밀번호 해시 → 원문 4자리 (암호화 파일 안에만). 해시에서는 원문을 되돌릴 수 없어 연락처 뒤 4자리로 다시 만든다
     db.students = db.students.map((s) => ({ ...s, pin: typeof s.pin === 'string' ? s.pin : pinFromPhones(s.phone, s.guardianPhone) }))
     v = 3
+  }
+  if (v === 3) {
+    // v4: 수업 기록 회차 표기·회차 번호 제외·차감 안 함 (없으면 기본값)
+    db.lessonLogs = db.lessonLogs.map(normalizeLog)
+    v = 4
   }
   db.settings = { ...normalizeSettings(db.settings), schemaVersion: v }
   return db

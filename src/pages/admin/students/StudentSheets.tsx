@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LogCountFields, logCountOf, type LogCountValue } from '../../../components/LogCountFields'
 import { btn, ConfirmSheet, Sheet } from '../../../components/Sheet'
 import { AutoTextarea, Field, inputCls, Segmented, textareaCls } from '../../../components/form'
 import { api } from '../../../data'
@@ -299,12 +300,13 @@ export function LogSheet({ d, studentId, log, onClose }: { d: AdminDerived; stud
   const [progress, setProgress] = useState(log?.progress ?? '')
   const [comment, setComment] = useState(log?.comment ?? '')
   const [privateNote, setPrivateNote] = useState(log?.privateNote ?? '')
+  const [count, setCount] = useState<LogCountValue>(() => logCountOf(log))
   const [busy, setBusy] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
 
   const save = async () => {
     setBusy(true)
-    const r = await run((t) => api.saveLog(t, log?.id ?? null, { studentId, date, status, progress, comment, privateNote }))
+    const r = await run((t) => api.saveLog(t, log?.id ?? null, { studentId, date, status, progress, comment, privateNote, ...count }))
     setBusy(false)
     if (r.ok) onClose()
   }
@@ -354,6 +356,7 @@ export function LogSheet({ d, studentId, log, onClose }: { d: AdminDerived; stud
             ))}
           </div>
         </Field>
+        <LogCountFields idPrefix="lg-count" value={count} onChange={setCount} />
         <Field label="수업 내용" htmlFor="lg-progress">
           <AutoTextarea id="lg-progress" minRows={8} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="카톡 내용을 그대로 붙여 넣어도 돼요" className={textareaCls} />
         </Field>

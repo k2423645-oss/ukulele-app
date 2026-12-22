@@ -111,3 +111,64 @@ describe('numberLogs — 회차 번호', () => {
     expect(r.find((x) => x.log === a)!.number).toBe(2)
   })
 })
+
+describe('회차 표기·제외·차감 안 함 (schemaVersion 4)', () => {
+  const s0 = { ...student, openingLessonCount: 0, openingRemaining: 10 }
+
+  it('필드가 없으면 기본값(제외 안 함·차감함·자동 번호)', () => {
+    const logs = [log('completed', '2026-12-01'), log('completed', '2026-12-02')]
+    expect(computeCounts(s0, logs, [], RULES)).toEqual({ lessonCount: 2, used: 2, charged: 10, remaining: 8 })
+    expect(numberLogs(s0, logs).map((x) => x.label)).toEqual(['2회차', '1회차'])
+  })
+
+  it('excludeFromCount: 수업 횟수·회차 번호에서 빠지고, 다음 번호는 건너뛰고 센다 (차감은 따로)', () => {
+    const logs = [
+      log('completed', '2026-12-01', { excludeFromCount: true, label: '체험' }),
+      log('completed', '2026-12-02'),
+      log('makeup_done', '2026-12-03'),
+    ]
+    expect(computeCounts(s0, logs, [], RULES)).toEqual({ lessonCount: 2, used: 3, charged: 10, remaining: 7 })
+    expect(numberLogs(s0, logs).map((x) => [x.log.date, x.number, x.label])).toEqual([
+      ['2026-12-03', 2, '2회차'],
+      ['2026-12-02', 1, '1회차'],
+      ['2026-12-01', null, '체험'],
+    ])
+  })
+
+  it('excludeFromCount 이고 표기가 없으면 표기 없음', () => {
+    const r = numberLogs(s0, [log('completed', '2026-12-01', { excludeFromCount: true })])
+    expect(r[0]).toMatchObject({ number: null, label: null })
+  })
+
+  it('noDeduct: 상태와 상관없이 차감 안 함, 수업 횟수·번호에는 그대로 들어감', () => {
+    const logs = [
+      log('completed', '2026-12-01', { noDeduct: true }),
+      log('same_day_cancel', '2026-12-02', { noDeduct: true }),
+      log('no_show', '2026-12-03'),
+    ]
+    expect(computeCounts(s0, logs, [], RULES)).toEqual({ lessonCount: 1, used: 1, charged: 10, remaining: 9 })
+    expect(numberLogs(s0, logs).find((x) => x.log.date === '2026-12-01')!.number).toBe(1)
+  })
+
+  it('둘 다 켜면 수업 횟수·사용 회차 모두 그대로 (체험 수업)', () => {
+    const logs = [log('completed', '2026-12-01', { excludeFromCount: true, noDeduct: true, label: '체험' })]
+    expect(computeCounts(s0, logs, [], RULES)).toEqual({ lessonCount: 0, used: 0, charged: 10, remaining: 10 })
+  })
+
+  it('label 은 번호 대신 보이지만 번호는 차지한다 (앞뒤 공백 무시, 빈 표기는 자동 번호)', () => {
+    const logs = [
+      log('completed', '2026-12-01', { label: '  첫 수업 ' }),
+      log('completed', '2026-12-02', { label: '   ' }),
+    ]
+    expect(numberLogs(s0, logs).map((x) => [x.number, x.label])).toEqual([
+      [2, '2회차'],
+      [1, '첫 수업'],
+    ])
+  })
+
+  it('이관 기록에도 표기는 보이지만 번호·계산에는 안 들어감', () => {
+    const logs = [log('completed', '2026-11-01', { imported: true, label: '옛 수업' })]
+    expect(numberLogs(s0, logs)[0]).toMatchObject({ number: null, label: '옛 수업' })
+    expect(computeCounts(s0, logs, [], RULES).lessonCount).toBe(0)
+  })
+})

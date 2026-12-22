@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 3)
+"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 4)
 
 사용법:
     python tools/xlsx_to_json.py 학생DB_템플릿.xlsx out/ [--mask-phone]
@@ -314,6 +314,9 @@ def main():
                 "progress": r.get("진도·곡", ""),
                 "comment": r.get("코멘트", ""),
                 "imported": True,
+                "label": r.get("회차표기", ""),  # 선택 열 (없으면 빈칸 = 자동 번호) — schemaVersion 4
+                "excludeFromCount": False,
+                "noDeduct": False,
                 "createdAt": now,
             })
 
@@ -369,7 +372,7 @@ def main():
             "no_show": True,
             "makeup_done": True,
         },
-        "schemaVersion": 3,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안)
+        "schemaVersion": 4,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안) · 4: lessonLogs.label·excludeFromCount·noDeduct
     }
 
     # ---------- 결과 ----------

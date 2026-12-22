@@ -144,7 +144,7 @@
 | 넣음 | 뺌 |
 |---|---|
 | 본인 일정(날짜·시간·길이·개인/단체·상태, `studentIds` 는 본인만) | 이름, `loginId`, 성별, 연락처, 보호자 연락처, 학생 `memo` |
-| 본인 수업 기록(날짜·상태·수업 내용·코멘트) | 일정의 장소(`location`)·메모(`memo`), 기록의 `privateNote` |
+| 본인 수업 기록(날짜·상태·수업 내용·코멘트·회차 표기·제외·차감 안 함) | 일정의 장소(`location`)·메모(`memo`), 기록의 `privateNote` |
 | 회차 계산용 숫자(도입 전 수업 수·잔여, 충전 횟수·날짜) | 충전 메모(`note`) |
 | 공개 대상인 레슨곡(대상 명단 제외) | 다른 학생 정보 전부, 단체반 명단·메모 |
 | 단체반 이름, 등록일·상태, 앱 설정(앱 이름·라벨·차감 규칙) | 비밀번호 |
@@ -224,9 +224,15 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
   "comment": "스트로크 안정적...",   // 학생에게 보임 (짧게 2~3줄)
   "privateNote": "",                // 관리자만
   "imported": false,                // 엑셀로 옮겨온 과거 기록이면 true → 횟수 계산 제외
+  "label": "",                      // 회차 표기 직접 입력(예: "체험"). 비우면 자동 번호 "n회차" — schemaVersion 4
+  "excludeFromCount": false,        // true → 회차 번호·수업 횟수에서 제외 (다음 번호는 건너뛰고 셈) — schemaVersion 4
+  "noDeduct": false,                // true → 상태와 상관없이 잔여 회차 차감 안 함 — schemaVersion 4
   "createdAt": "...", "updatedAt": "..."
 }
 ```
+- `label`·`excludeFromCount`·`noDeduct` 가 없는 기록(v3 이하)은 기본값(`""`·`false`·`false`)으로 읽고, 앱이 열 때 자동 변환한다(`src/data/migrate.ts`).
+- 화면 표기: `label` 이 있으면 그 글자(앞뒤 공백 제거), 없으면 자동 번호 "n회차", 번호도 없으면(취소·결석·이관·제외) 표기 없음. 표기를 직접 넣어도 제외하지 않으면 번호 자리는 차지한다.
+- 두 체크박스는 독립: 예) 체험 수업 = 표기 "체험" + 회차 번호에서 제외 + 차감 안 함. 학생 파일(3.5)에도 세 값이 들어간다(학생 화면이 같은 계산을 하므로).
 
 ### 4.5 credits.json (회차 충전 — 금액 없음)
 ```jsonc
@@ -263,7 +269,7 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
     "completed": true, "same_day_cancel": true, "advance_cancel": false,
     "no_show": true, "makeup_done": true
   },
-  "schemaVersion": 3                // 2: groups.status 추가 · 3: students.pin 을 해시 → 원문(암호화 파일 안)으로
+  "schemaVersion": 4                // 2: groups.status 추가 · 3: students.pin 을 해시 → 원문(암호화 파일 안)으로 · 4: lessonLogs.label·excludeFromCount·noDeduct
 }
 ```
 
@@ -271,13 +277,15 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 ```
 대상 기록 = lessonLogs 중 studentId 일치 && imported == false
 
-수업 횟수   = openingLessonCount + count(대상 기록 중 status ∈ {completed, makeup_done})
-사용 회차   = openingLessonCount + count(대상 기록 중 deductRules[status] == true)
+수업 횟수   = openingLessonCount + count(대상 기록 중 status ∈ {completed, makeup_done} && !excludeFromCount)
+사용 회차   = openingLessonCount + count(대상 기록 중 deductRules[status] == true && !noDeduct)
 충전 회차   = openingLessonCount + openingRemaining + sum(credits.count)
 잔여 회차   = 충전 회차 − 사용 회차          (음수 허용, 빨간색 표시)
            = openingRemaining + sum(credits.count) − count(차감 대상 기록)
 ```
 - 사용·충전에는 **앱 도입 전 이력도 포함**한다: 도입 전 수업(`openingLessonCount`)은 이미 충전해서 사용한 회차로 본다. 양쪽에 같은 값을 더하므로 잔여 회차는 도입 전 이력을 빼고 계산한 값과 같다.
+- `excludeFromCount` 기록은 수업 횟수에서 빠지지만 차감 여부는 `noDeduct`·차감 규칙대로 따로 정한다. `noDeduct` 기록은 상태와 상관없이 차감하지 않는다(수업 횟수에는 그대로 들어감).
+- 회차 번호(`numberLogs`) = `openingLessonCount` 다음 번호부터, 대상 기록 중 status ∈ {completed, makeup_done} && !excludeFromCount 인 기록에만 날짜순(같은 날은 createdAt 순)으로 붙인다. 화면 표기는 4.4.
 - 사용률 = 사용 회차 ÷ 충전 회차.
 - 상태 라벨: `completed` 수업 완료 · `same_day_cancel` 당일 취소 · `advance_cancel` 사전 취소 · `no_show` 결석 · `makeup_done` 보강 완료
 - **[결정 필요]** 기본 차감 규칙(위 표)이 선생님 운영 방식과 맞는지. 특히 "당일 취소 = 차감"과 "단체 수업도 1회 차감인지".
@@ -333,7 +341,8 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
   - 수업 내용은 줄바꿈·이모지·번호 목록을 입력한 그대로 표시(카톡에서 복사해 붙여도 유지), `http(s)://` 주소는 누르면 새 탭으로 열리는 링크
   - 가장 최근 회차는 모두 펼쳐서, 지난 회차는 수업 내용 4줄까지만 보이고 넘치면 "더보기"
   - 코멘트는 수업 내용 아래 **구분선** 다음에 **연분홍 상자 + "💬 선생님 코멘트"** 라벨로, 접지 않고 표시
-  - 회차 번호는 `openingLessonCount` 다음부터 수업 완료·보강 완료만 번호를 붙임(취소는 번호 없음)
+  - 회차 번호는 `openingLessonCount` 다음부터 수업 완료·보강 완료만 번호를 붙임(취소는 번호 없음, "회차 번호에서 제외"한 기록은 건너뜀)
+  - 선생님이 직접 넣은 회차 표기(예: "체험")가 있으면 "n회차" 자리에 그 글자를 보인다 (4.4)
 - 이관된 과거 기록은 "이전 기록" 라벨로 구분
 
 ### 5.3 관리자 화면 — 하단 탭: 홈 · 일정 · 학생 · 신청곡 · 설정
@@ -372,7 +381,8 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
   - 비공개 메모(`privateNote`): 회색 점선 상자 + "🔒 비공개 · 학생에게 안 보여요" — 관리자 화면에만
   - 보기 화면(관리자 학생 상세 학습 현황, 학생 내 기록·홈 최근 코멘트)은 수업 내용 아래 구분선 다음에 코멘트 → 비공개 메모 순
   - 데이터 필드 이름(`progress`)은 그대로, 화면 라벨만 "수업 내용". 예전 "진도·곡" 기록도 그대로 수업 내용으로 보인다
-- 개인: 상태 버튼 5개 중 선택 + 수업 내용 + 코멘트 + 비공개 메모 → 저장 시 lessonLog 생성, session.state 갱신
+- **회차 표기** 칸(상태 버튼 바로 아래, 비우면 자동 번호, 예: "체험") + 체크박스 "회차 번호에서 제외"·"잔여 회차 차감 안 함" (4.4·4.8, `src/components/LogCountFields.tsx`). 단체는 학생별 상태 행 안에 학생마다
+- 개인: 상태 버튼 5개 중 선택 + 회차 표기·체크박스 + 수업 내용 + 코멘트 + 비공개 메모 → 저장 시 lessonLog 생성, session.state 갱신
 - 단체: 학생별 상태 행(기본값 "수업 완료"), 수업 내용은 한 번 입력하면 반 전체에 적용, **코멘트만 학생별**(학생마다 2~3줄 칸)
   - 예전 단체 기록(공통 + 개인 코멘트가 합쳐 저장됨)은 수정할 때 각 학생 코멘트 칸에 그대로 보인다
 - "사전 취소" 선택 시 `보강 일정 잡기` 버튼 → 일정 추가 시트(makeupOf 연결)
@@ -385,7 +395,7 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 - 학생 상세
   - 기본 정보 수정 / 상태 변경 / 비밀번호 재설정 / 삭제(수업기록 있으면 "종료 처리" 권장)
   - 회차 충전 추가(+n회, 날짜, 메모) 및 내역
-  - 학습 현황 목록 + 기록 추가/수정/삭제 (일정과 무관한 수동 기록 가능) — 입력 칸은 수업 처리 시트와 같게(수업 내용 여러 줄 + 짧은 코멘트)
+  - 학습 현황 목록 + 기록 추가/수정/삭제 (일정과 무관한 수동 기록 가능) — 입력 칸은 수업 처리 시트와 같게(상태 → 회차 표기·체크박스 → 수업 내용 여러 줄 + 짧은 코멘트). 목록은 회차 표기를 번호 자리에, 제외·차감 안 함 기록에는 회색 "회차 제외"·"차감 안 함" 배지
   - (2단계) 수강 현황 이미지 저장 — 참고 UI 마지막 화면 형식, 금액·결제 내역 제외, 학부모 상담용
 
 **신청곡** (7.5)
