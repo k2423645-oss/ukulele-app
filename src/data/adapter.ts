@@ -1,4 +1,4 @@
-import type { AttendanceEntry, BatchOp, GroupInput, LogInput, SessionPatch, SongInput, StudentInput } from '../domain/ops'
+import type { AttendanceEntry, BatchOp, GroupInput, LogInput, SessionPatch, MaterialInput, StudentInput } from '../domain/ops'
 import type { Scope, SessionDraft } from '../domain/recurrence'
 import type { Credit, Database, Group, GroupStatus, Profile, Role, Session, Settings, Student, StudentBootstrap } from '../domain/types'
 
@@ -21,8 +21,8 @@ export class LoginError extends Error {
   }
 }
 
-/** 변환기 결과 JSON 7개 (파일 이름 → 내용) */
-export type ImportFiles = Partial<Record<'students' | 'groups' | 'sessions' | 'lessonLogs' | 'credits' | 'songs' | 'settings', unknown>>
+/** 변환기 결과 JSON (파일 이름 → 내용). 자료실은 materials.json, 또는 옛 레슨곡 songs.json(가져올 때 자료실로 옮김) */
+export type ImportFiles = Partial<Record<'students' | 'groups' | 'sessions' | 'lessonLogs' | 'credits' | 'materials' | 'songs' | 'settings', unknown>>
 
 /** GitHub 전용 모드에만 있는 기능 (SPEC 3.6·7.4). 목업에는 없다 */
 export interface GitHubFeatures {
@@ -121,10 +121,10 @@ export interface DataAdapter {
   saveLog(token: string, id: string | null, input: LogInput): Promise<void>
   /** DELETE /api/logs/:id */
   deleteLog(token: string, id: string): Promise<void>
-  /** POST·PATCH /api/songs[/:id] */
-  saveSong(token: string, id: string | null, input: SongInput): Promise<string>
-  /** DELETE /api/songs/:id */
-  deleteSong(token: string, id: string): Promise<void>
+  /** 자료실 항목 추가·수정 (PDF 는 미리 드라이브에 올린 뒤 그 정보만) → id */
+  saveMaterial(token: string, id: string | null, input: MaterialInput): Promise<string>
+  /** 자료실 항목 삭제 (드라이브 파일은 화면에서 먼저 휴지통으로) */
+  deleteMaterial(token: string, id: string): Promise<void>
   /** PATCH /api/settings */
   updateSettings(token: string, patch: Partial<Settings>): Promise<void>
   /** 신청곡(Apps Script) 관리자 키 — admin.enc 안에 암호화 보관 (학생 파일·백업에는 없음, SPEC 7.5). 없으면 null */

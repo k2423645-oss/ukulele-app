@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedDatabase } from '../data/seed'
 import type { Meta, StudentAccess } from './crypto'
-import { addCredit, saveLog, saveSong, setStudentPin, updateSettings, updateStudent } from './ops'
+import { addCredit, saveLog, saveMaterial, setStudentPin, updateSettings, updateStudent } from './ops'
 import type { Database } from './types'
 import { planStudentFiles, syncAccess, type AdminVault } from './vault'
 
@@ -77,10 +77,10 @@ describe('planStudentFiles — 영향받은 학생 파일만 (SPEC 7.3)', () => 
     expect(planStudentFiles(v1, v2).write).toEqual([])
   })
 
-  it('전체 공개 레슨곡 추가·차감 규칙 변경 → 모두', async () => {
+  it('전체 공개 자료 추가·차감 규칙 변경 → 모두', async () => {
     const f = fakeDerive()
     const v1 = await vault(seedDatabase(), null, f.derive)
-    const song = saveSong(v1.db, null, { startDate: '2026-12-20', title: '새 곡', artist: '', body: '', sheets: [], videoUrl: '', audience: { type: 'all', studentIds: [], groupIds: [] }, pinned: false }, NOW).db
+    const song = saveMaterial(v1.db, null, { title: '새 자료', category: 'sheet', description: '', file: null, link: '', date: '2026-12-20', audience: { type: 'all', studentIds: [], groupIds: [] } }, NOW).db
     expect(ids(planStudentFiles(v1, await vault(song, v1, f.derive)))).toEqual(['s_001', 's_002', 's_003'])
     const rules = updateSettings(v1.db, { deductRules: { ...v1.db.settings.deductRules, no_show: false } })
     expect(ids(planStudentFiles(v1, await vault(rules, v1, f.derive)))).toHaveLength(3)

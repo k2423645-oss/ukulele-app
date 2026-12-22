@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedDatabase } from '../data/seed'
-import { buildStudentBootstrap, canAccessPath, homePathFor, songVisibleTo, toStudentPublic } from './permissions'
-import type { Song } from './types'
+import { visibleTo } from './materials'
+import { buildStudentBootstrap, canAccessPath, homePathFor, toStudentPublic } from './permissions'
 
 const db = seedDatabase()
 
@@ -28,13 +28,13 @@ describe('학생 묶음에는 본인 이름·연락처·장소·메모도 없다
   }
 })
 
-describe('songVisibleTo', () => {
-  const s = (audience: Song['audience']) => ({ audience }) as Song
+describe('visibleTo (자료실 공개 대상)', () => {
+  const s = (a: Parameters<typeof visibleTo>[0]) => a
   it('전체 / 본인 지정 / 본인 단체반 지정', () => {
-    expect(songVisibleTo(s({ type: 'all', studentIds: [], groupIds: [] }), 's_002', [])).toBe(true)
-    expect(songVisibleTo(s({ type: 'selected', studentIds: ['s_001'], groupIds: [] }), 's_001', [])).toBe(true)
-    expect(songVisibleTo(s({ type: 'selected', studentIds: ['s_001'], groupIds: [] }), 's_002', [])).toBe(false)
-    expect(songVisibleTo(s({ type: 'selected', studentIds: [], groupIds: ['g_001'] }), 's_003', ['g_001'])).toBe(true)
+    expect(visibleTo(s({ type: 'all', studentIds: [], groupIds: [] }), 's_002', [])).toBe(true)
+    expect(visibleTo(s({ type: 'selected', studentIds: ['s_001'], groupIds: [] }), 's_001', [])).toBe(true)
+    expect(visibleTo(s({ type: 'selected', studentIds: ['s_001'], groupIds: [] }), 's_002', [])).toBe(false)
+    expect(visibleTo(s({ type: 'selected', studentIds: [], groupIds: ['g_001'] }), 's_003', ['g_001'])).toBe(true)
   })
 })
 
@@ -56,9 +56,10 @@ describe('buildStudentBootstrap — 다른 학생 정보 노출 0건 (완료 기
     })
   }
 
-  it('토요 합주반 대상 레슨곡은 반 학생만 (완료 기준 8)', () => {
-    const groupSong = db.songs.find((s) => s.audience.type === 'selected' && s.audience.groupIds.includes('g_001'))!
-    const ids = (id: string) => buildStudentBootstrap(db, id)!.songs.map((s) => s.id)
+  it('토요 합주반 대상 자료는 반 학생만, 학생 파일에는 대상 명단 없음 (완료 기준 8)', () => {
+    const groupSong = db.materials.find((s) => s.audience.type === 'selected' && s.audience.groupIds.includes('g_001'))!
+    const ids = (id: string) => buildStudentBootstrap(db, id)!.materials.map((s) => s.id)
+    expect(buildStudentBootstrap(db, 's_001')!.materials.every((m) => !m.audience.studentIds.length && !m.audience.groupIds.length)).toBe(true)
     expect(ids('s_001')).toContain(groupSong.id)
     expect(ids('s_003')).toContain(groupSong.id)
     expect(ids('s_002')).not.toContain(groupSong.id)

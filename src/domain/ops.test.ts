@@ -17,12 +17,13 @@ import {
   pinFromPhones,
   resetAttendance,
   saveLog,
-  saveSong,
+  saveMaterial,
+  deleteMaterial,
   setGroupStatus,
   updateGroup,
   updateSessions,
   updateSettings,
-  type SongInput,
+  type MaterialInput,
   type StudentInput,
 } from './ops'
 import type { SessionDraft } from './recurrence'
@@ -238,26 +239,38 @@ describe('학생', () => {
   })
 })
 
-describe('레슨곡 · 설정', () => {
-  const song = (over: Partial<SongInput> = {}): SongInput => ({
-    startDate: '2026-12-14',
-    title: '새 곡',
-    artist: '',
-    body: '',
-    sheets: [{ name: '악보', url: 'https://drive.google.com/file/d/x/view' }],
-    videoUrl: '',
+describe('자료실 · 설정', () => {
+  const mat = (over: Partial<MaterialInput> = {}): MaterialInput => ({
+    title: '새 자료',
+    category: 'sheet',
+    description: '',
+    file: null,
+    link: '',
     audience: { type: 'all', studentIds: [], groupIds: [] },
-    pinned: false,
+    date: '2026-12-14',
     ...over,
   })
-  it('완료 기준 8: https:// 가 아닌 주소는 저장 거부', () => {
-    expect(() => saveSong(base(), null, song({ sheets: [{ name: '', url: 'http://x.com' }] }), NOW)).toThrow('링크 주소를 확인해 주세요')
-    expect(() => saveSong(base(), null, song({ videoUrl: 'youtu.be/x' }), NOW)).toThrow('링크 주소를 확인해 주세요')
-    const { db, id } = saveSong(base(), null, song({ sheets: [{ name: '', url: '' }, { name: '', url: ' https://a.com ' }] }), NOW)
-    expect(db.songs.find((s) => s.id === id)!.sheets).toEqual([{ name: '', url: 'https://a.com' }]) // 빈 줄 제거
+  it('추가 → mat_ 번호, 앞뒤 공백 정리, 수정·삭제', () => {
+    const { db, id } = saveMaterial(base(), null, mat({ title: ' 코드표 ', description: ' 설명 ', link: ' https://a.com/x ' }), NOW)
+    expect(id).toMatch(/^mat_\d{3}$/)
+    expect(db.materials.find((m) => m.id === id)).toMatchObject({ title: '코드표', description: '설명', link: 'https://a.com/x', createdAt: NOW })
+    const file = { id: 'drv1', url: 'https://drive.google.com/file/d/drv1/view', name: 'a.pdf', size: 10 }
+    const edited = saveMaterial(db, id, mat({ title: '코드표', category: 'chord', file }), NOW).db
+    expect(edited.materials.find((m) => m.id === id)).toMatchObject({ category: 'chord', file })
+    expect(deleteMaterial(edited, id).materials.some((m) => m.id === id)).toBe(false)
   })
-  it('선택 공개인데 대상이 없으면 거부', () => {
-    expect(() => saveSong(base(), null, song({ audience: { type: 'selected', studentIds: [], groupIds: [] } }), NOW)).toThrow(OpError)
+  it('제목 필수, 링크는 https:// 만, 분류·날짜 검사', () => {
+    expect(() => saveMaterial(base(), null, mat({ title: '  ' }), NOW)).toThrow('제목을 입력해 주세요')
+    expect(() => saveMaterial(base(), null, mat({ link: 'http://x.com' }), NOW)).toThrow('링크 주소를 확인해 주세요')
+    expect(() => saveMaterial(base(), null, mat({ link: 'javascript:alert(1)' }), NOW)).toThrow('링크 주소를 확인해 주세요')
+    expect(() => saveMaterial(base(), null, mat({ category: 'video' as never }), NOW)).toThrow('분류를 골라 주세요')
+    expect(() => saveMaterial(base(), null, mat({ date: '12/14' }), NOW)).toThrow('등록일을 확인해 주세요')
+    expect(() => saveMaterial(base(), null, mat({ file: { id: 'x', url: 'http://x', name: 'a.pdf', size: 1 } }), NOW)).toThrow(OpError)
+  })
+  it('선택 공개인데 대상이 없으면 거부, 전체 공개면 대상 명단 비움', () => {
+    expect(() => saveMaterial(base(), null, mat({ audience: { type: 'selected', studentIds: [], groupIds: [] } }), NOW)).toThrow(OpError)
+    const { db, id } = saveMaterial(base(), null, mat({ audience: { type: 'all', studentIds: ['s_001'], groupIds: [] } }), NOW)
+    expect(db.materials.find((m) => m.id === id)!.audience.studentIds).toEqual([])
   })
   it('완료 기준 7: 당일 취소 차감 OFF → 잔여 즉시 재계산', () => {
     const db0 = base()
@@ -317,16 +330,16 @@ describe('단체반', () => {
     ).toThrow('사용 안 함')
   })
 
-  it('기록이 없는 반 삭제: 그 반 일정·레슨곡 대상에서도 제거', () => {
+  it('기록이 없는 반 삭제: 그 반 일정·자료실 대상에서도 제거', () => {
     const { db: db1, group } = createGroup(base(), g())
     const { db: db2 } = createSessions(db1, draft({ mode: 'group', groupId: group.id, studentIds: [], repeat: { kind: 'none', weekdays: [], end: { type: 'count', count: 1 } } }))
-    const { db: db3, id: songId } = saveSong(db2, null, {
-      startDate: '2026-12-14', title: '반 곡', artist: '', body: '', sheets: [], videoUrl: '', pinned: false,
+    const { db: db3, id: matId } = saveMaterial(db2, null, {
+      title: '반 자료', category: 'etc', description: '', file: null, link: '', date: '2026-12-14',
       audience: { type: 'selected', studentIds: ['s_002'], groupIds: [group.id] },
     }, NOW)
     const after = deleteGroup(db3, group.id)
     expect(after.groups.some((x) => x.id === group.id)).toBe(false)
     expect(after.sessions.some((s) => s.groupId === group.id)).toBe(false)
-    expect(after.songs.find((s) => s.id === songId)!.audience.groupIds).toEqual([])
+    expect(after.materials.find((m) => m.id === matId)!.audience.groupIds).toEqual([])
   })
 })

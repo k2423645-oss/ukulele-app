@@ -68,7 +68,10 @@ export default function StudentHome() {
           <SectionTitle action={<Link to="/student/records" className={more}>내 기록 ›</Link>}>최근 코멘트</SectionTitle>
           {d.latestComment ? (
             <Card>
-              <p className="text-xs text-sub">{formatKoreanDate(d.latestComment.log.date)}</p>
+              <p className="text-xs text-sub">
+                {d.latestComment.label && <span className="font-semibold text-text">{d.latestComment.label} · </span>}
+                {formatKoreanDate(d.latestComment.log.date)}
+              </p>
               {firstLine(d.latestComment.log.progress) && (
                 <p className="mt-1 truncate text-[15px] font-semibold">{firstLine(d.latestComment.log.progress)}</p>
               )}

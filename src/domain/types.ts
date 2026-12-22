@@ -81,7 +81,8 @@ export interface Credit {
   note: string
 }
 
-export interface Song {
+/** 숨겨 둔 옛 레슨곡 (schemaVersion 4 까지) — 데이터 변환·가져오기에서 자료실(Material)로 옮길 때만 쓴다 */
+export interface LegacySong {
   id: string
   startDate: string
   title: string
@@ -89,8 +90,43 @@ export interface Song {
   body: string
   sheets: { url: string; name: string }[]
   videoUrl: string
-  audience: { type: 'all' | 'selected'; studentIds: string[]; groupIds: string[] }
+  audience: Audience
   pinned?: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** 공개 대상: 전체 또는 고른 학생·단체반 */
+export interface Audience {
+  type: 'all' | 'selected'
+  studentIds: string[]
+  groupIds: string[]
+}
+
+export type MaterialCategory = 'sheet' | 'chord' | 'practice' | 'etc'
+
+/** 자료실 PDF — 구글 드라이브(Apps Script)에 저장, 링크가 있는 모든 사용자 보기 (SPEC 4.6·7.6) */
+export interface MaterialFile {
+  /** 드라이브 파일 id */
+  id: string
+  url: string
+  name: string
+  /** 바이트 */
+  size: number
+}
+
+/** 자료실 항목 (schemaVersion 5) */
+export interface Material {
+  id: string
+  title: string
+  category: MaterialCategory
+  description: string
+  file: MaterialFile | null
+  /** https:// 만, 없으면 빈칸 */
+  link: string
+  audience: Audience
+  /** 등록일 YYYY-MM-DD */
+  date: string
   createdAt?: string
   updatedAt?: string
 }
@@ -129,7 +165,7 @@ export interface Database {
   sessions: Session[]
   lessonLogs: LessonLog[]
   credits: Credit[]
-  songs: Song[]
+  materials: Material[]
   settings: Settings
 }
 
@@ -143,6 +179,7 @@ export interface StudentBootstrap {
   sessions: Session[]
   logs: LessonLog[]
   credits: Credit[]
-  songs: Song[]
+  /** 공개 대상인 자료실 항목만 (대상 명단은 비움) */
+  materials: Material[]
   groups: GroupView[]
 }

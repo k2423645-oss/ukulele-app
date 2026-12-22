@@ -42,7 +42,11 @@ function makeSeed() {
 
 const fake = async (page: Page, path: string, data?: unknown) =>
   (await (data === undefined ? page.request.get(`${GH.github}${path}`) : page.request.post(`${GH.github}${path}`, { data }))).json()
-const tab = (page: Page, name: string) => page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
+/** 하단 탭 이동 — 관리자 "설정"은 헤더 오른쪽 톱니바퀴 */
+const tab = (page: Page, name: string) =>
+  name === '설정'
+    ? page.getByRole('banner').getByRole('link', { name: '설정' }).click()
+    : page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
 
 type Timing = { kind?: string; stages: { name: string; ms: number }[]; info: Record<string, number>; totalMs: number }
 const logLen = async (page: Page) => ((await fake(page, '/__test/log')) as string[]).length

@@ -69,9 +69,39 @@ describe('v3 → v4: 수업 기록 회차 표기·제외·차감 안 함', () =>
     v3.lessonLogs[0].noDeduct = true
     const before = v3.lessonLogs.map((l) => l.comment)
     const m = migrate(v3)!
-    expect(m.settings.schemaVersion).toBe(4)
+    expect(m.settings.schemaVersion).toBe(SCHEMA_VERSION)
     expect(m.lessonLogs[0]).toMatchObject({ label: '체험', excludeFromCount: false, noDeduct: true })
     expect(m.lessonLogs.slice(1).every((l) => l.label === '' && l.excludeFromCount === false && l.noDeduct === false)).toBe(true)
     expect(m.lessonLogs.map((l) => l.comment)).toEqual(before)
+  })
+})
+
+describe('v4 → v5: 숨겨 둔 레슨곡 → 자료실', () => {
+  it('songs 를 materials 로 옮기고 songs 는 없앰, 다른 데이터는 그대로', () => {
+    const v4 = seedDatabase() as Database & { songs?: unknown[] }
+    v4.settings.schemaVersion = 4
+    v4.materials = undefined as never
+    v4.songs = [
+      {
+        id: 'song_001', startDate: '2026-12-14', title: '소문의 낙원', artist: 'AKMU', body: '인트로',
+        sheets: [{ name: '악보', url: 'https://drive.google.com/file/d/abc/view' }], videoUrl: '',
+        audience: { type: 'selected', studentIds: ['s_001'], groupIds: [] },
+      },
+    ]
+    const m = migrate(v4)!
+    expect(m.settings.schemaVersion).toBe(5)
+    expect('songs' in m).toBe(false)
+    expect(m.materials).toEqual([
+      expect.objectContaining({ id: 'mat_001', title: '소문의 낙원', category: 'sheet', link: 'https://drive.google.com/file/d/abc/view', file: null, date: '2026-12-14', audience: { type: 'selected', studentIds: ['s_001'], groupIds: [] } }),
+    ])
+    expect(m.students).toEqual(seedDatabase().students)
+  })
+  it('현재 버전이어도 옛 변환기 결과(songs)가 섞여 있으면 옮김', () => {
+    const db = seedDatabase() as Database & { songs?: unknown[] }
+    const before = db.materials.length
+    db.songs = [{ id: 'song_050', startDate: '2026-12-01', title: '새 곡', artist: '', body: '', sheets: [], videoUrl: '', audience: { type: 'all', studentIds: [], groupIds: [] } }]
+    const m = migrate(db)!
+    expect(m.materials).toHaveLength(before + 1)
+    expect('songs' in m).toBe(false)
   })
 })

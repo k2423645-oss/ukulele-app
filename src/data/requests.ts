@@ -14,8 +14,9 @@ type Reply<T> = { ok: true; data: T } | { ok: false; code?: string; error?: stri
 /** 관리자 키가 틀렸거나 시트에 키가 없을 때 */
 export class RequestsKeyError extends OpError {}
 
-async function call<T>(body: Record<string, unknown>): Promise<T> {
-  if (!requestsEnabled) throw new OpError('NOT_READY', '신청곡은 준비 중이에요.')
+/** Apps Script 웹 앱 호출 (신청곡·자료실 파일 공용) */
+export async function call<T>(body: Record<string, unknown>, what = '신청곡'): Promise<T> {
+  if (!requestsEnabled) throw new OpError('NOT_READY', `${what}은 준비 중이에요.`)
   let res: Response
   try {
     res = await fetch(URL_, {
@@ -32,10 +33,10 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   try {
     reply = (await res.json()) as Reply<T>
   } catch {
-    throw new OpError('REQUESTS', '신청곡 서버가 응답하지 않아요. 잠시 후 다시 시도해 주세요.')
+    throw new OpError('REQUESTS', `${what} 서버가 응답하지 않아요. 잠시 후 다시 시도해 주세요.`)
   }
   if (reply.ok) return reply.data
-  const message = reply.error || '신청곡을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+  const message = reply.error || `${what}을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`
   if (reply.code === 'FORBIDDEN' || reply.code === 'NOT_CONFIGURED') throw new RequestsKeyError(reply.code, message)
   throw new OpError(reply.code ?? 'REQUESTS', message)
 }

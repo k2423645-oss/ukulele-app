@@ -16,7 +16,11 @@ const toast = (page: Page, text: string | RegExp) => expect(page.getByRole('stat
 /** 상단 저장 상태가 "저장됨"이 될 때까지 (업로드는 백그라운드라 GitHub 를 확인하기 전에 기다린다) */
 const saveStatus = (page: Page) => page.getByRole('status', { name: '저장 상태' })
 const synced = (page: Page) => expect(saveStatus(page)).toHaveText(/저장됨/, { timeout: 15_000 })
-const tab = (page: Page, name: string) => page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
+/** 하단 탭 이동 — 관리자 "설정"은 헤더 오른쪽 톱니바퀴 */
+const tab = (page: Page, name: string) =>
+  name === '설정'
+    ? page.getByRole('banner').getByRole('link', { name: '설정' }).click()
+    : page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
 
 async function login(page: Page, id: string, pw: string) {
   await page.goto('/#/login')
@@ -567,4 +571,109 @@ test('신청곡 빠르게: 로그인 직후 미리 불러오기 → 기기에 �
   await latency(0)
   await logout(page)
   expect(await page.evaluate(() => localStorage.getItem('rq:mine') ?? sessionStorage.getItem('rq:mine'))).toBeNull()
+})
+
+test('자료실 PDF(구글 드라이브): 10MB·PDF 검사는 올리기 전에 → 진행 표시 → 드라이브 저장·공유 → 학생은 링크로 열기 → 바꾸기·닫기·삭제 때 휴지통, 저장소에는 PDF 없음', async ({ page }) => {
+  type Drive = { folders: { name: string }[]; files: { id: string; name: string; size: number; parentName: string; sharing: string; trashed: boolean }[] }
+  const drive = async () => (await (await page.request.get(`${GH.requests}/__test/drive`)).json()) as Drive
+  const calls = async () => (await (await page.request.get(`${GH.requests}/__test/calls`)).json()) as string[]
+  const pdf = (name: string, size = 2048) => {
+    const buffer = Buffer.alloc(size, 0x20)
+    buffer.write('%PDF-1.4\n')
+    return { name, mimeType: 'application/pdf', buffer }
+  }
+  await setupRepo(page)
+  await page.getByRole('link', { name: '로그인하러 가기' }).click()
+  await login(page, GH.adminId, GH.adminPassword)
+
+  // 관리자 키가 없으면 안내
+  await tab(page, '자료실')
+  await page.getByRole('button', { name: '자료 추가' }).click()
+  let sheet = page.getByRole('dialog', { name: '자료 추가' })
+  await expect(sheet.getByText('에서 신청곡 관리자 키를 먼저 넣어 주세요.')).toBeVisible()
+  await sheet.getByRole('button', { name: '닫기' }).click()
+  await tab(page, '설정')
+  await page.getByLabel('신청곡 관리자 키', { exact: true }).fill(GH.requestsKey)
+  await page.getByRole('button', { name: '키 저장' }).click()
+  await toast(page, '신청곡 관리자 키를 저장했어요')
+
+  await tab(page, '자료실')
+  await page.getByRole('button', { name: '자료 추가' }).click()
+  sheet = page.getByRole('dialog', { name: '자료 추가' })
+  const input = sheet.getByLabel('PDF 파일')
+  // 올리기 전에 막기: 10MB 넘음 · PDF 아님 → 서버로 보내지 않음
+  await input.setInputFiles(pdf('큰 악보.pdf', 10 * 1024 * 1024 + 1))
+  await expect(sheet.getByRole('alert')).toHaveText('파일이 10MB예요. 10MB 까지 올릴 수 있어요.')
+  await input.setInputFiles({ name: '사진.png', mimeType: 'image/png', buffer: Buffer.from('png') })
+  await expect(sheet.getByRole('alert')).toHaveText('PDF 파일만 올릴 수 있어요.')
+  expect(await calls()).not.toContain('upload')
+
+  // 올리기: 진행 표시 → 드라이브 "KIMSISO 자료실" 폴더, 링크가 있는 모든 사용자 보기
+  await page.request.post(`${GH.requests}/__test/latency`, { data: { ms: 1500 } })
+  await input.setInputFiles(pdf('소문의 낙원 악보.pdf', 300 * 1024))
+  await expect(sheet.getByRole('status', { name: '올리기 진행' })).toContainText('드라이브에 올리는 중')
+  await expect(sheet.getByRole('button', { name: '올리는 중…' })).toBeDisabled()
+  await page.screenshot({ path: 'test-results/screens/library-5-uploading.png' })
+  await toast(page, 'PDF 를 올렸어요')
+  await page.request.post(`${GH.requests}/__test/latency`, { data: { ms: 0 } })
+  await expect(sheet.getByLabel('올린 PDF')).toContainText('소문의 낙원 악보.pdf')
+  await expect(sheet.getByLabel('올린 PDF')).toContainText('300KB')
+  await expect(sheet.getByLabel('제목')).toHaveValue('소문의 낙원 악보') // 제목이 비어 있으면 파일 이름으로
+  let d = await drive()
+  expect(d.folders.map((f) => f.name)).toEqual(['KIMSISO 자료실'])
+  expect(d.files).toEqual([expect.objectContaining({ name: '소문의 낙원 악보.pdf', size: 300 * 1024, parentName: 'KIMSISO 자료실', sharing: 'ANYONE_WITH_LINK:VIEW', trashed: false })])
+  const first = d.files[0].id
+  await sheet.getByRole('radiogroup', { name: '분류' }).getByRole('radio', { name: '악보' }).click()
+  await noHorizontalScroll(page)
+  await page.screenshot({ path: 'test-results/screens/library-6-uploaded.png', fullPage: true })
+  await sheet.getByRole('button', { name: '저장' }).click()
+  await toast(page, '저장했어요')
+  const item = page.getByRole('list', { name: '자료 목록' }).getByRole('listitem').filter({ hasText: '소문의 낙원 악보' })
+  await expect(item).toContainText('PDF 300KB')
+  await synced(page)
+
+  // 공개 저장소에는 PDF·파일 이름이 없음 (암호화 파일만)
+  const { blobs } = await fake<{ blobs: { content: string }[] }>(page, '/__test/all-blobs')
+  expect(blobs.some((b) => b.content.includes('%PDF') || b.content.includes('소문의 낙원 악보'))).toBe(false)
+  await logout(page)
+
+  // 학생: 누르면 드라이브 PDF 를 새 탭으로
+  await login(page, '이준호', '0002')
+  await tab(page, '자료실')
+  await expect(page.getByRole('link', { name: '소문의 낙원 악보 PDF 열기' })).toHaveAttribute('href', `https://drive.google.com/file/d/${first}/view`)
+  await expect(page.getByRole('link', { name: '소문의 낙원 악보 PDF 열기' })).toHaveAttribute('target', '_blank')
+  await logout(page)
+
+  // 다른 PDF 로 바꾸고 저장 → 원래 파일은 휴지통
+  await login(page, GH.adminId, GH.adminPassword)
+  await tab(page, '자료실')
+  await item.click()
+  sheet = page.getByRole('dialog', { name: '자료 수정' })
+  await sheet.getByLabel('PDF 파일').setInputFiles(pdf('소문의 낙원 악보 v2.pdf'))
+  await toast(page, 'PDF 를 올렸어요')
+  await sheet.getByRole('button', { name: '저장' }).click()
+  await toast(page, '저장했어요')
+  await expect.poll(async () => (await drive()).files.find((f) => f.id === first)?.trashed).toBe(true)
+  d = await drive()
+  const second = d.files.find((f) => f.name === '소문의 낙원 악보 v2.pdf')!
+  expect(second.trashed).toBe(false)
+
+  // 올리고 저장하지 않고 닫기 → 휴지통
+  await page.getByRole('button', { name: '자료 추가' }).click()
+  sheet = page.getByRole('dialog', { name: '자료 추가' })
+  await sheet.getByLabel('PDF 파일').setInputFiles(pdf('안 쓸 파일.pdf'))
+  await toast(page, 'PDF 를 올렸어요')
+  await sheet.getByRole('button', { name: '닫기' }).click()
+  await expect.poll(async () => (await drive()).files.find((f) => f.name === '안 쓸 파일.pdf')?.trashed).toBe(true)
+
+  // 삭제 → 드라이브 파일도 휴지통, 목록에서 사라짐
+  await item.click()
+  await page.getByRole('dialog', { name: '자료 수정' }).getByRole('button', { name: '삭제' }).click()
+  const confirm = page.getByRole('dialog', { name: '자료를 삭제할까요?' })
+  await expect(confirm).toContainText('드라이브의 PDF 는 휴지통으로 가요')
+  await confirm.getByRole('button', { name: '삭제' }).click()
+  await toast(page, '삭제했어요')
+  await expect(item).toHaveCount(0)
+  expect((await drive()).files.find((f) => f.id === second.id)!.trashed).toBe(true)
+  expect((await drive()).files.filter((f) => !f.trashed)).toEqual([])
 })

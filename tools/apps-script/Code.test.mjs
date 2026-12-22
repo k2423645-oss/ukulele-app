@@ -161,3 +161,84 @@ describe('Code.gs 목록 캐시 (CacheService 30초)', () => {
     expect(big.sheetReads()).toBe(reads + 2)
   })
 })
+
+describe('Code.gs 자료실 (구글 드라이브, SPEC 7.6)', () => {
+  const pdf = (size = 100) => {
+    const b = Buffer.alloc(size, 0x20)
+    b.write('%PDF-1.4\n')
+    return b.toString('base64')
+  }
+  const up = (gs, over = {}) => gs.post({ action: 'upload', adminKey: KEY, name: '소문의 낙원 악보.pdf', data: pdf(), ...over })
+
+  it('관리자 키가 맞을 때만, 폴더가 없으면 만들고 PDF 저장 → 링크가 있는 모든 사용자 보기로 공유', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    expect(up(gs, { adminKey: 'x'.repeat(32) })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    expect(up(gs, { adminKey: undefined })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    expect(gs.drive().files).toHaveLength(0)
+
+    const r = up(gs)
+    expect(r.ok).toBe(true)
+    expect(r.data).toMatchObject({ name: '소문의 낙원 악보.pdf', size: 100 })
+    expect(r.data.url).toBe(`https://drive.google.com/file/d/${r.data.id}/view`)
+    const d = gs.drive()
+    expect(d.folders.map((f) => f.name)).toEqual(['KIMSISO 자료실'])
+    expect(d.folderProp).toBe(d.folders[0].id)
+    expect(d.files[0]).toMatchObject({ id: r.data.id, parentName: 'KIMSISO 자료실', mime: 'application/pdf', sharing: 'ANYONE_WITH_LINK:VIEW', trashed: false })
+
+    up(gs, { name: '두 번째.pdf' })
+    expect(gs.drive().folders).toHaveLength(1) // 폴더는 한 번만
+    expect(gs.drive().files).toHaveLength(2)
+  })
+
+  it('관리자 키가 시트에 없으면 NOT_CONFIGURED', () => {
+    expect(up(loadCodeGs({ adminKey: null }))).toMatchObject({ ok: false, code: 'NOT_CONFIGURED' })
+  })
+
+  it('PDF 만 (이름·파일 머리 모두), 10MB 제한, 빈 파일·잘못된 base64 거부', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    expect(up(gs, { name: '악보.png' })).toMatchObject({ ok: false, code: 'NOT_PDF', error: 'PDF 파일만 올릴 수 있어요.' })
+    expect(up(gs, { data: Buffer.from('PNG 그림이에요').toString('base64') })).toMatchObject({ ok: false, code: 'NOT_PDF' })
+    expect(up(gs, { data: '' })).toMatchObject({ ok: false, code: 'REQUIRED' })
+    expect(up(gs, { data: '%%%' })).toMatchObject({ ok: false, code: 'BAD_REQUEST' })
+    expect(up(gs, { data: pdf(10 * 1024 * 1024 + 1) })).toMatchObject({ ok: false, code: 'TOO_LARGE', error: '파일은 10MB 까지 올릴 수 있어요.' })
+    expect(up(gs, { data: pdf(10 * 1024 * 1024) }).ok).toBe(true) // 딱 10MB 는 됨
+    expect(gs.drive().files).toHaveLength(1)
+  })
+
+  it('파일 이름의 / \\ 등은 _ 로, 너무 길면 줄임 (.pdf 유지)', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    expect(up(gs, { name: 'a/b\\c:d.pdf' }).data.name).toBe('a_b_c_d.pdf')
+    const long = up(gs, { name: '가'.repeat(150) + '.pdf' }).data.name
+    expect(long).toHaveLength(100)
+    expect(long.endsWith('.pdf')).toBe(true)
+  })
+
+  it('삭제: 자료실 폴더 안 파일만 휴지통으로, 폴더 밖·없는 파일은 거부', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    const id = up(gs).data.id
+    expect(gs.post({ action: 'deleteFile', adminKey: 'x'.repeat(32), id })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    expect(gs.post({ action: 'deleteFile', adminKey: KEY, id })).toEqual({ ok: true, data: { id } })
+    expect(gs.drive().files.find((f) => f.id === id).trashed).toBe(true)
+    const outside = gs.addOutsideFile('내 다른 파일.pdf')
+    expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: outside })).toMatchObject({ ok: false, code: 'FORBIDDEN_FILE' })
+    expect(gs.drive().files.find((f) => f.id === outside).trashed).toBe(false)
+    expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: 'nope123' })).toMatchObject({ ok: false, code: 'NOT_FOUND' })
+    expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: '../x' })).toMatchObject({ ok: false, code: 'INVALID' })
+  })
+
+  it('setupLibrary(편집기에서 실행)는 폴더만 준비, 업로드는 그 폴더에', () => {
+    const gs = loadCodeGs({ adminKey: KEY })
+    gs.run('setupLibrary')
+    expect(gs.drive().folders).toHaveLength(1)
+    expect(gs.drive().files).toHaveLength(0)
+    up(gs)
+    expect(gs.drive().folders).toHaveLength(1)
+  })
+
+  it('드라이브 권한이 없으면 안내 (신청곡은 그대로 동작)', () => {
+    const gs = loadCodeGs({ adminKey: KEY, driveFails: true })
+    expect(up(gs)).toMatchObject({ ok: false, code: 'SERVER', error: expect.stringContaining('드라이브 권한') })
+    expect(add(gs).ok).toBe(true)
+    expect(gs.post({ action: 'list', adminKey: KEY }).data).toHaveLength(1)
+  })
+})

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 4)
+"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 5)
+레슨곡 시트는 옛 형식 그대로 songs.json 으로 쓰고, 앱이 가져올 때 자료실(악보)로 옮긴다 (SPEC 4.6).
 
 사용법:
     python tools/xlsx_to_json.py 학생DB_템플릿.xlsx out/ [--mask-phone]
@@ -372,7 +373,7 @@ def main():
             "no_show": True,
             "makeup_done": True,
         },
-        "schemaVersion": 4,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안) · 4: lessonLogs.label·excludeFromCount·noDeduct
+        "schemaVersion": 5,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안) · 4: lessonLogs.label·excludeFromCount·noDeduct · 5: 자료실(materials)
     }
 
     # ---------- 결과 ----------
@@ -380,7 +381,7 @@ def main():
         print(m)
     for m in errors:
         print(m)
-    print(f"\n학생 {len(students)} · 단체반 {len(groups)} · 수업일정 {len(sessions)} · 수업기록 {len(logs)} · 레슨곡 {len(songs)}")
+    print(f"\n학생 {len(students)} · 단체반 {len(groups)} · 수업일정 {len(sessions)} · 수업기록 {len(logs)} · 레슨곡 {len(songs)}(가져오면 자료실로)")
     if errors:
         print(f"오류 {len(errors)}건: 파일을 쓰지 않았습니다. 엑셀을 고친 뒤 다시 실행하세요.")
         sys.exit(1)
@@ -392,7 +393,7 @@ def main():
         "sessions.json": sessions,
         "lessonLogs.json": logs,
         "credits.json": [],
-        "songs.json": songs,
+        "songs.json": songs,  # 레슨곡 → 앱이 가져올 때 자료실로 옮김
         "settings.json": settings,
     }
     for fn, data in out.items():

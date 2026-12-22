@@ -1,7 +1,8 @@
 // 저장된 데이터 스키마 올리기 (settings.schemaVersion). Worker도 data/*.json 을 읽을 때 같은 함수를 쓴다.
 import { normalizeLog, pinFromPhones } from '../domain/ops'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings'
-import type { Database, Group } from '../domain/types'
+import { songToMaterial } from '../domain/materials'
+import type { Database, Group, LegacySong, Material } from '../domain/types'
 
 export const SCHEMA_VERSION = DEFAULT_SETTINGS.schemaVersion
 
@@ -28,6 +29,19 @@ export function migrate(raw: Database): Database | null {
     db.lessonLogs = db.lessonLogs.map(normalizeLog)
     v = 4
   }
+  if (v === 4) v = 5 // v5: 숨겨 둔 레슨곡(songs) → 자료실(materials). 옮기기는 아래(버전과 상관없이)
+  // 옛 레슨곡이 있으면 자료실로 옮긴다 — 옛 변환기 결과(songs.json)를 가져올 때도
+  const legacy = db as Database & { songs?: LegacySong[] }
+  const materials: Material[] = Array.isArray(db.materials) ? db.materials : []
+  if (Array.isArray(legacy.songs)) {
+    const have = new Set(materials.map((m) => m.id))
+    for (const s of legacy.songs) {
+      const m = songToMaterial(s)
+      if (!have.has(m.id)) materials.push(m)
+    }
+  }
+  delete legacy.songs
+  db.materials = materials
   db.settings = { ...normalizeSettings(db.settings), schemaVersion: v }
   return db
 }

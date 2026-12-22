@@ -76,7 +76,7 @@ export function RequestsSection() {
           </span>
         </p>
         <p className="mt-1 text-xs leading-relaxed text-sub">
-          구글 시트 Apps Script 의 스크립트 속성 ADMIN_KEY 와 같은 키를 넣어요. 키는 관리자 데이터(admin.enc) 안에 암호화해서 보관하고, 학생 파일·백업에는 들어가지 않아요.
+          구글 시트 Apps Script 의 스크립트 속성 ADMIN_KEY 와 같은 키를 넣어요. 자료실 PDF 올리기·지우기에도 같은 키를 써요. 키는 관리자 데이터(admin.enc) 안에 암호화해서 보관하고, 학생 파일·백업에는 들어가지 않아요.
         </p>
         <div className="mt-3">
           <Field label="신청곡 관리자 키" htmlFor="rq-key" hint="16자 이상. 처음이면 '새 키 만들기'로 32자 키를 만든 뒤 시트의 ADMIN_KEY 에도 똑같이 넣어 주세요.">

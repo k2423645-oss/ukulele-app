@@ -232,18 +232,18 @@ export class MockAdapter implements DataAdapter {
     await write(token, (d) => ops.deleteLog(d, id))
   }
 
-  async saveSong(token: string, id: string | null, input: ops.SongInput) {
+  async saveMaterial(token: string, id: string | null, input: ops.MaterialInput) {
     let newId = id ?? ''
     await write(token, (d) => {
-      const r = ops.saveSong(d, id, input, nowIso())
+      const r = ops.saveMaterial(d, id, input, nowIso())
       newId = r.id
       return r.db
     })
     return newId
   }
 
-  async deleteSong(token: string, id: string) {
-    await write(token, (d) => ops.deleteSong(d, id))
+  async deleteMaterial(token: string, id: string) {
+    await write(token, (d) => ops.deleteMaterial(d, id))
   }
 
   async updateSettings(token: string, patch: Partial<Settings>) {

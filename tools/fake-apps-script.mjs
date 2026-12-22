@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 로컬 확인·E2E 용 가짜 신청곡 서버 (npm run fake-requests) — tools/apps-script/Code.gs 를 그대로 실행한다. 운영과 무관.
 // POST /exec (text/plain JSON) → doPost · GET /exec → doGet. 시트는 메모리에만.
-// 테스트 도우미: POST /__test/reset {adminKey?} · GET /__test/rows · POST /__test/latency {ms} · GET /__test/calls (받은 action 순서)
+// 테스트 도우미: POST /__test/reset {adminKey?} · GET /__test/rows · GET /__test/drive (자료실 폴더·파일) · POST /__test/latency {ms} · GET /__test/calls (받은 action 순서)
 import { createServer } from 'node:http'
 import { loadCodeGs } from './apps-script/gas-shim.mjs'
 
@@ -31,6 +31,7 @@ createServer(async (req, res) => {
     return send(res, 200, { ok: true })
   }
   if (p === '/__test/rows') return send(res, 200, gs.rows())
+  if (p === '/__test/drive') return send(res, 200, gs.drive())
   if (p === '/__test/calls') return send(res, 200, calls)
   if (p === '/__test/latency' && req.method === 'POST') return (latency = JSON.parse(text).ms ?? 0), send(res, 200, { ok: true })
   if (req.method === 'OPTIONS') {

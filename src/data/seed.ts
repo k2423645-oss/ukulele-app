@@ -2,9 +2,9 @@
 import credits from '../../seed/credits.json'
 import groups from '../../seed/groups.json'
 import lessonLogs from '../../seed/lessonLogs.json'
+import materials from '../../seed/materials.json'
 import sessions from '../../seed/sessions.json'
 import settings from '../../seed/settings.json'
-import songs from '../../seed/songs.json'
 import students from '../../seed/students.json'
 import { normalizeLog } from '../domain/ops'
 import { normalizeSettings } from '../domain/settings'
@@ -18,7 +18,7 @@ export function seedDatabase(): Database {
     sessions,
     lessonLogs: (lessonLogs as LessonLog[]).map(normalizeLog),
     credits,
-    songs,
+    materials,
     settings: normalizeSettings(settings as Partial<Settings>),
   }) as Database
 }

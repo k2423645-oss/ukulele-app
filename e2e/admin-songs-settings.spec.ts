@@ -96,7 +96,7 @@ test('앱 이름 변경 → 헤더에 반영, 샘플 데이터로 초기화', as
 test('완료 기준 9 일부: 1440px PC 폭에서도 모든 탭 가로 넘침 없음', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await admin(page)
-  for (const name of ['홈', '일정', '학생', '신청곡', '설정']) {
+  for (const name of ['홈', '일정', '학생', '신청곡', '자료실', '설정']) {
     await tab(page, name)
     await expect(page.getByRole('main')).toBeVisible()
     await noHorizontalScroll(page)
@@ -104,7 +104,7 @@ test('완료 기준 9 일부: 1440px PC 폭에서도 모든 탭 가로 넘침 �
   await shot(page, 'admin-11-pc-1440')
   await logout(page)
   await loginAt(page, AM, '김하은', '0001', /#\/student$/)
-  for (const name of ['홈', '일정', '신청곡', '내 기록']) {
+  for (const name of ['홈', '일정', '신청곡', '자료실', '내 기록']) {
     await tab(page, name)
     await noHorizontalScroll(page)
   }

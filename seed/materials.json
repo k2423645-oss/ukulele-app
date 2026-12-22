@@ -1,0 +1,127 @@
+[
+  {
+    "id": "mat_001",
+    "title": "소문의 낙원",
+    "category": "sheet",
+    "description": "아티스트: AKMU\n인트로",
+    "file": null,
+    "link": "https://drive.google.com/file/d/abc/view",
+    "audience": {
+      "type": "selected",
+      "studentIds": [
+        "s_001"
+      ],
+      "groupIds": [
+        "g_001"
+      ]
+    },
+    "date": "2026-12-14",
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "mat_002",
+    "title": "오버 더 레인보우",
+    "category": "sheet",
+    "description": "아티스트: 예시 아티스트\n이번 주는 2절까지 해요.\n칼립소 리듬 연습 영상: https://youtu.be/example\nGoogle Drive 링크: https://drive.google.com/file/d/example2/view\n참고 영상: https://youtu.be/example",
+    "file": null,
+    "link": "https://drive.google.com/file/d/example1/view",
+    "audience": {
+      "type": "all",
+      "studentIds": [],
+      "groupIds": []
+    },
+    "date": "2026-12-07",
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "mat_003",
+    "title": "작은 별",
+    "category": "practice",
+    "description": "아티스트: 동요\n합주반 기본곡이에요. 다운 스트로크만으로 연습해 보세요.",
+    "file": null,
+    "link": "https://drive.google.com/file/d/example3/view",
+    "audience": {
+      "type": "selected",
+      "studentIds": [],
+      "groupIds": [
+        "g_001"
+      ]
+    },
+    "date": "2026-11-23",
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "mat_004",
+    "title": "개인 연습곡 (지정 학생 전용)",
+    "category": "sheet",
+    "description": "아티스트: 예시\n지정한 학생만 보이는 곡이에요.",
+    "file": null,
+    "link": "https://drive.google.com/file/d/example4/view",
+    "audience": {
+      "type": "selected",
+      "studentIds": [
+        "s_002"
+      ],
+      "groupIds": []
+    },
+    "date": "2026-11-16",
+    "createdAt": "2026-12-09T15:26:57"
+  },
+  {
+    "id": "mat_005",
+    "title": "C·G·Am·F 코드표",
+    "category": "chord",
+    "description": "기본 4코드 운지표예요. 인쇄해서 보면 편해요.",
+    "file": {
+      "id": "fakeDriveFile0001",
+      "url": "https://drive.google.com/file/d/fakeDriveFile0001/view",
+      "name": "기본 4코드.pdf",
+      "size": 245760
+    },
+    "link": "",
+    "audience": {
+      "type": "all",
+      "studentIds": [],
+      "groupIds": []
+    },
+    "date": "2026-12-08",
+    "createdAt": "2026-12-08T10:00:00+09:00"
+  },
+  {
+    "id": "mat_006",
+    "title": "스트로크 패턴 모음",
+    "category": "practice",
+    "description": "다운·업 기본 패턴 5가지",
+    "file": {
+      "id": "fakeDriveFile0002",
+      "url": "https://drive.google.com/file/d/fakeDriveFile0002/view",
+      "name": "스트로크 패턴.pdf",
+      "size": 1572864
+    },
+    "link": "https://youtu.be/example-strum",
+    "audience": {
+      "type": "all",
+      "studentIds": [],
+      "groupIds": []
+    },
+    "date": "2026-12-01",
+    "createdAt": "2026-12-01T10:00:00+09:00"
+  },
+  {
+    "id": "mat_007",
+    "title": "공연 안내",
+    "category": "etc",
+    "description": "연말 발표회 순서와 준비물",
+    "file": null,
+    "link": "https://example.com/notice",
+    "audience": {
+      "type": "selected",
+      "studentIds": [],
+      "groupIds": [
+        "g_001"
+      ]
+    },
+    "date": "2026-12-05",
+    "createdAt": "2026-12-05T10:00:00+09:00"
+  }
+]

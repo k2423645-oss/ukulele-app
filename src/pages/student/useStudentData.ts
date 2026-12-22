@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { computeCounts, numberLogs, usageRate } from '../../domain/counts'
 import { addMinutes, nowSeoul } from '../../domain/date'
-import { partitionSongs } from '../../domain/songs'
 import type { LessonLog, StudentBootstrap } from '../../domain/types'
 
 /** 학생 화면 공용 파생 값 (계산은 모두 src/domain 순수 함수) */
@@ -31,7 +30,6 @@ export function useStudentDerived(b: StudentBootstrap | undefined) {
       logBySession,
       numbered,
       latestComment,
-      songs: partitionSongs(b.songs, now.date),
     }
   }, [b])
 }

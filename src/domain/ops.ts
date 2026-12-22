@@ -5,8 +5,8 @@ import { addDays } from './date'
 import { OpError } from './errors'
 import { nextIdGen } from './ids'
 import { buildSessions, scopeTargets, type Scope, type SessionDraft } from './recurrence'
-import { isValidLinkUrl } from './songs'
-import type { Credit, Database, Group, GroupStatus, LessonLog, LogStatus, Session, Settings, Song, Student } from './types'
+import { isValidLinkUrl, MATERIAL_CATEGORIES, MATERIAL_LIMITS } from './materials'
+import type { Credit, Database, Group, GroupStatus, LessonLog, LogStatus, Material, Session, Settings, Student } from './types'
 
 const clone = (db: Database): Database => structuredClone(db)
 
@@ -208,7 +208,7 @@ export function deleteStudent(db: Database, id: string): Database {
   next.sessions = next.sessions
     .map((s) => ({ ...s, studentIds: s.studentIds.filter((x) => x !== id) }))
     .filter((s) => s.studentIds.length > 0)
-  next.songs = next.songs.map((s) => ({ ...s, audience: { ...s.audience, studentIds: s.audience.studentIds.filter((x) => x !== id) } }))
+  next.materials = next.materials.map((m) => ({ ...m, audience: { ...m.audience, studentIds: m.audience.studentIds.filter((x) => x !== id) } }))
   return next
 }
 
@@ -280,7 +280,7 @@ export function deleteGroup(db: Database, id: string): Database {
   const next = clone(db)
   next.groups = next.groups.filter((g) => g.id !== id)
   next.sessions = next.sessions.filter((s) => s.groupId !== id)
-  next.songs = next.songs.map((s) => ({ ...s, audience: { ...s.audience, groupIds: s.audience.groupIds.filter((g) => g !== id) } }))
+  next.materials = next.materials.map((m) => ({ ...m, audience: { ...m.audience, groupIds: m.audience.groupIds.filter((g) => g !== id) } }))
   return next
 }
 
@@ -335,44 +335,48 @@ export function deleteLog(db: Database, id: string): Database {
   return next
 }
 
-// ───────── 레슨곡 ─────────
+// ───────── 자료실 ─────────
 
-export type SongInput = Omit<Song, 'id' | 'createdAt' | 'updatedAt'>
+export type MaterialInput = Omit<Material, 'id' | 'createdAt' | 'updatedAt'>
 
-export function saveSong(db: Database, id: string | null, input: SongInput, nowIso: string): { db: Database; id: string } {
-  if (!input.title.trim()) throw new OpError('NO_TITLE', '제목을 입력해 주세요.')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) throw new OpError('BAD_DATE', '수업 날짜를 확인해 주세요.')
-  const sheets = input.sheets
-    .map((s) => ({ name: s.name.trim(), url: s.url.trim() }))
-    .filter((s) => s.name || s.url)
-  if (sheets.some((s) => !isValidLinkUrl(s.url)) || (input.videoUrl.trim() && !isValidLinkUrl(input.videoUrl)))
-    throw new OpError('BAD_URL', '링크 주소를 확인해 주세요. https:// 로 시작해야 해요.')
+/** 자료 추가·수정 (SPEC 4.6). PDF 는 미리 드라이브에 올리고 그 정보(file)만 저장한다 */
+export function saveMaterial(db: Database, id: string | null, input: MaterialInput, nowIso: string): { db: Database; id: string } {
+  const title = input.title.trim()
+  if (!title) throw new OpError('NO_TITLE', '제목을 입력해 주세요.')
+  if (title.length > MATERIAL_LIMITS.title) throw new OpError('TOO_LONG', `제목은 ${MATERIAL_LIMITS.title}자까지 쓸 수 있어요.`)
+  if (!MATERIAL_CATEGORIES.includes(input.category)) throw new OpError('BAD_CATEGORY', '분류를 골라 주세요.')
+  const description = input.description.trim()
+  if (description.length > MATERIAL_LIMITS.description) throw new OpError('TOO_LONG', `설명은 ${MATERIAL_LIMITS.description}자까지 쓸 수 있어요.`)
+  const link = input.link.trim()
+  if (link && (!isValidLinkUrl(link) || link.length > MATERIAL_LIMITS.link)) throw new OpError('BAD_URL', '링크 주소를 확인해 주세요. https:// 로 시작해야 해요.')
+  if (input.file && (!input.file.id || !isValidLinkUrl(input.file.url))) throw new OpError('BAD_FILE', '파일 정보가 맞지 않아요. 다시 올려 주세요.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new OpError('BAD_DATE', '등록일을 확인해 주세요.')
   if (input.audience.type === 'selected' && !input.audience.studentIds.length && !input.audience.groupIds.length)
     throw new OpError('NO_AUDIENCE', '공개할 학생이나 단체반을 선택해 주세요.')
-  const clean: SongInput = {
-    ...input,
-    title: input.title.trim(),
-    artist: input.artist.trim(),
-    body: input.body.trim(),
-    sheets,
-    videoUrl: input.videoUrl.trim(),
+  const clean: MaterialInput = {
+    title,
+    category: input.category,
+    description,
+    file: input.file ? { id: input.file.id, url: input.file.url, name: input.file.name, size: input.file.size } : null,
+    link,
     audience: input.audience.type === 'all' ? { type: 'all', studentIds: [], groupIds: [] } : input.audience,
+    date: input.date,
   }
   const next = clone(db)
   if (id) {
-    const s = next.songs.find((x) => x.id === id)
-    if (!s) throw new OpError('NOT_FOUND', '곡을 찾을 수 없어요.')
-    Object.assign(s, clean, { updatedAt: nowIso })
+    const m = next.materials.find((x) => x.id === id)
+    if (!m) throw new OpError('NOT_FOUND', '자료를 찾을 수 없어요.')
+    Object.assign(m, clean, { updatedAt: nowIso })
     return { db: next, id }
   }
-  const newId = nextIdGen(next.songs.map((s) => s.id), 'song_', 3)()
-  next.songs.push({ id: newId, ...clean, createdAt: nowIso, updatedAt: nowIso })
+  const newId = nextIdGen(next.materials.map((m) => m.id), 'mat_', 3)()
+  next.materials.push({ id: newId, ...clean, createdAt: nowIso, updatedAt: nowIso })
   return { db: next, id: newId }
 }
 
-export function deleteSong(db: Database, id: string): Database {
+export function deleteMaterial(db: Database, id: string): Database {
   const next = clone(db)
-  next.songs = next.songs.filter((s) => s.id !== id)
+  next.materials = next.materials.filter((m) => m.id !== id)
   return next
 }
 

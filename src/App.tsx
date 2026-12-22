@@ -14,6 +14,8 @@ import StudentLayout from './pages/student/StudentLayout'
 import { StudentRecords } from './pages/student/StudentRecords'
 import StudentSchedule from './pages/student/StudentSchedule'
 import StudentRequests from './pages/student/StudentRequests'
+import StudentLibrary from './pages/student/StudentLibrary'
+import AdminLibrary from './pages/admin/library/AdminLibrary'
 
 export default function App() {
   return (
@@ -27,8 +29,9 @@ export default function App() {
           <Route path="/student" element={<StudentLayout />}>
             <Route index element={<StudentHome />} />
             <Route path="schedule" element={<StudentSchedule />} />
-            {/* 레슨곡(songs) 화면은 숨김 — 데이터는 그대로 (SPEC 5.2). 신청곡은 구글 시트 (SPEC 7.5) */}
+            {/* 신청곡은 구글 시트 (SPEC 7.5), 자료실 PDF 는 구글 드라이브 (SPEC 7.6). 옛 레슨곡은 자료실로 옮김 */}
             <Route path="requests" element={<StudentRequests />} />
+            <Route path="library" element={<StudentLibrary />} />
             <Route path="records" element={<StudentRecords />} />
           </Route>
         </Route>
@@ -42,6 +45,7 @@ export default function App() {
               <Route path=":id" element={<AdminStudentDetail />} />
             </Route>
             <Route path="requests" element={<AdminRequests />} />
+            <Route path="library" element={<AdminLibrary />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
         </Route>

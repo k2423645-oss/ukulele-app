@@ -10,8 +10,11 @@ export async function loginAt(page: Page, when: string, id: string, pw: string, 
   await expect(page).toHaveURL(home)
 }
 
+/** 하단 탭 이동 — 관리자 "설정"은 헤더 오른쪽 톱니바퀴 */
 export const tab = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
+  name === '설정'
+    ? page.getByRole('banner').getByRole('link', { name: '설정' }).click()
+    : page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name, exact: true }).click()
 
 export async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

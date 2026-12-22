@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { GearIcon } from './icons'
 import { SaveStatus } from './SaveStatus'
 
 export interface TabItem {
@@ -11,21 +12,24 @@ export interface TabItem {
 }
 
 /**
- * 공통 화면 틀: 상단 헤더(로고만, 누르면 홈 · 저장 상태 · 로그아웃) · 본문 · 하단 탭바.
+ * 공통 화면 틀: 상단 헤더(로고만, 누르면 홈 · 저장 상태 · 로그아웃 · [설정 톱니바퀴]) · 본문 · 하단 탭바.
  * 앱 이름은 화면에 쓰지 않고 로고 alt 로만 둔다 (화면 읽기용).
  * 모바일 375px 기준, 최대 480px 중앙 정렬 (SPEC 5.0).
  * wide: 관리자 화면 — PC(≥1024px)에서 1200px 까지 넓혀 2단 배치
+ * settingsTo: 헤더 오른쪽 톱니바퀴 링크 (관리자 — 하단 탭이 5개라 설정은 헤더로)
  */
 export function AppShell({
   appName,
   homeTo,
   tabs,
   wide = false,
+  settingsTo,
 }: {
   appName: string
   homeTo: string
   tabs: TabItem[]
   wide?: boolean
+  settingsTo?: string
 }) {
   const { state, logout } = useAuth()
   const width = wide ? 'max-w-[480px] lg:max-w-[1200px]' : 'max-w-[480px]'
@@ -41,6 +45,16 @@ export function AppShell({
           <button type="button" onClick={logout} className="min-h-11 shrink-0 px-2 text-sm text-sub">
             로그아웃
           </button>
+          {settingsTo && (
+            <NavLink
+              to={settingsTo}
+              aria-label="설정"
+              title="설정"
+              className={({ isActive }) => `-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full ${isActive ? 'text-primary' : 'text-sub'}`}
+            >
+              <GearIcon />
+            </NavLink>
+          )}
         </div>
       </header>
 

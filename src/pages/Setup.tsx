@@ -13,14 +13,14 @@ import { DEFAULT_SETTINGS } from '../domain/settings'
 
 type Source = 'empty' | 'import'
 
-/** 빈 데이터: 학생·단체반·일정·기록·충전·레슨곡 0건 + 기본 설정 */
+/** 빈 데이터: 학생·단체반·일정·기록·충전·자료실 0건 + 기본 설정 */
 const emptyFiles = (): ImportFiles => ({
   students: [],
   groups: [],
   sessions: [],
   lessonLogs: [],
   credits: [],
-  songs: [],
+  materials: [],
   settings: structuredClone(DEFAULT_SETTINGS),
 })
 

@@ -1,5 +1,5 @@
 /**
- * 우쿨렐레 앱 — 신청곡 저장소 (구글 시트 + Apps Script 웹 앱)  · SPEC 7.5
+ * 우쿨렐레 앱 — 신청곡 저장소(구글 시트) + 자료실 PDF 저장소(구글 드라이브) · Apps Script 웹 앱 · SPEC 7.5·7.6
  *
  * 이 파일은 공개 저장소에 있어요. 관리자 키를 여기에 쓰지 마세요.
  * 관리자 키는 Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성 "ADMIN_KEY" 에 넣어요 (README 참고).
@@ -10,11 +10,17 @@
  *   관리자 { action: 'list',   adminKey }                      → 전체 목록
  *          { action: 'update', adminKey, id, status?, comment? } → 상태·선생님 한마디 수정
  *          { action: 'delete', adminKey, id }                 → 삭제
+ *   자료실 (관리자만, SPEC 7.6)
+ *          { action: 'upload', adminKey, name, data(base64) } → 드라이브 "KIMSISO 자료실" 폴더에 PDF 저장(10MB 까지),
+ *                                                               "링크가 있는 모든 사용자 보기"로 공유 → { id, url, name, size }
+ *          { action: 'deleteFile', adminKey, id }             → 자료실 폴더 안의 파일만 휴지통으로
  * 응답: { ok: true, data } 또는 { ok: false, code, error(한국어 안내) }
  *
  * 목록 캐시: 전체 목록을 CacheService 에 30초 보관 (시트를 매번 읽지 않아 응답이 빨라져요).
  *   신청·수정·삭제 때는 바로 캐시를 비워서 앱에는 항상 최신 목록이 보여요.
  *   시트를 직접 고친 내용은 최대 30초 뒤에 앱에 보여요.
+ *
+ * 드라이브 권한: 자료실 코드를 처음 넣었으면 편집기에서 setupLibrary 를 한 번 실행해 권한을 승인해요 (README).
  */
 
 var SHEET_NAME = '신청곡';
@@ -28,12 +34,17 @@ var MIN_ADMIN_KEY = 16;
 var TZ = 'Asia/Seoul';
 var CACHE_SECONDS = 30; // 목록 캐시 시간
 var CACHE_GEN = 'rows-gen'; // 캐시 세대: 쓰기 때마다 새 값 → 그 전에 읽던 목록은 다시 쓰이지 않음
+var FOLDER_NAME = 'KIMSISO 자료실';
+var FOLDER_PROP = 'LIBRARY_FOLDER_ID'; // 만든 폴더 id (스크립트 속성, 이름이 같은 다른 폴더와 헷갈리지 않게)
+var MAX_FILE_BYTES = 10 * 1024 * 1024; // 10MB
+var MAX_FILE_NAME = 100;
 
 function doGet() {
   return json_({ ok: true, data: { service: 'song-requests' } });
 }
 
 function doPost(e) {
+  var action = '';
   try {
     var body;
     try {
@@ -42,7 +53,8 @@ function doPost(e) {
       throw userError_('BAD_REQUEST', '요청 형식이 맞지 않아요.');
     }
     if (!body || typeof body !== 'object') throw userError_('BAD_REQUEST', '요청 형식이 맞지 않아요.');
-    switch (String(body.action || '')) {
+    action = String(body.action || '');
+    switch (action) {
       case 'add':
         return json_({ ok: true, data: add_(body) });
       case 'mine':
@@ -56,11 +68,19 @@ function doPost(e) {
       case 'delete':
         requireAdmin_(body);
         return json_({ ok: true, data: remove_(body) });
+      case 'upload':
+        requireAdmin_(body);
+        return json_({ ok: true, data: upload_(body) });
+      case 'deleteFile':
+        requireAdmin_(body);
+        return json_({ ok: true, data: deleteFile_(body) });
       default:
         throw userError_('BAD_REQUEST', '알 수 없는 요청이에요.');
     }
   } catch (err) {
     if (err && err.userMessage) return json_({ ok: false, code: err.code, error: err.userMessage });
+    if (action === 'upload' || action === 'deleteFile')
+      return json_({ ok: false, code: 'SERVER', error: '자료실 파일을 처리하지 못했어요. 드라이브 권한을 승인했는지 확인하고 잠시 후 다시 시도해 주세요.' });
     return json_({ ok: false, code: 'SERVER', error: '신청곡을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
   }
 }
@@ -131,6 +151,91 @@ function remove_(body) {
     invalidate_();
     return { id: id };
   });
+}
+
+// ───────── 자료실 (구글 드라이브) ─────────
+
+/** PDF 1개 저장 → 링크가 있는 모든 사용자 보기로 공유 */
+function upload_(body) {
+  var name = text_(body.name, '파일 이름', 300, true).replace(/[\\/:*?"<>|]/g, '_');
+  if (!/\.pdf$/i.test(name)) throw userError_('NOT_PDF', 'PDF 파일만 올릴 수 있어요.');
+  if (name.length > MAX_FILE_NAME) name = name.slice(0, MAX_FILE_NAME - 4) + '.pdf';
+  var data = typeof body.data === 'string' ? body.data.replace(/\s/g, '') : '';
+  if (!data) throw userError_('REQUIRED', '파일을 선택해 주세요.');
+  // base64 4글자 = 3바이트 → 디코딩 전에 크기부터 막기
+  if (Math.floor((data.length * 3) / 4) - 2 > MAX_FILE_BYTES) throw userError_('TOO_LARGE', '파일은 10MB 까지 올릴 수 있어요.');
+  var bytes;
+  try {
+    bytes = Utilities.base64Decode(data);
+  } catch (err) {
+    throw userError_('BAD_REQUEST', '파일을 읽지 못했어요. 다시 선택해 주세요.');
+  }
+  if (bytes.length > MAX_FILE_BYTES) throw userError_('TOO_LARGE', '파일은 10MB 까지 올릴 수 있어요.');
+  if (!isPdf_(bytes)) throw userError_('NOT_PDF', 'PDF 파일만 올릴 수 있어요.');
+  var file = folder_().createFile(Utilities.newBlob(bytes, 'application/pdf', name));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { id: file.getId(), url: 'https://drive.google.com/file/d/' + file.getId() + '/view', name: name, size: bytes.length };
+}
+
+/** 자료실 폴더 안의 파일만 휴지통으로 (관리자 키가 새도 다른 드라이브 파일은 못 지우게) */
+function deleteFile_(body) {
+  var id = text_(body.id, '파일 id', 200, true);
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw userError_('INVALID', '파일 id 가 맞지 않아요.');
+  var file;
+  try {
+    file = DriveApp.getFileById(id);
+  } catch (err) {
+    throw userError_('NOT_FOUND', '드라이브에서 파일을 찾을 수 없어요. 이미 지워졌을 수 있어요.');
+  }
+  var folderId = folder_().getId();
+  var parents = file.getParents();
+  var inFolder = false;
+  while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true;
+  if (!inFolder) throw userError_('FORBIDDEN_FILE', '자료실 폴더에 있는 파일만 지울 수 있어요.');
+  file.setTrashed(true);
+  return { id: id };
+}
+
+/** PDF 파일 머리 "%PDF-" (바이트는 -128~127 일 수 있음) */
+function isPdf_(bytes) {
+  var sig = [0x25, 0x50, 0x44, 0x46, 0x2d];
+  if (bytes.length < sig.length) return false;
+  for (var i = 0; i < sig.length; i++) if ((bytes[i] & 0xff) !== sig[i]) return false;
+  return true;
+}
+
+/** "KIMSISO 자료실" 폴더 — 없으면 만들고 id 를 스크립트 속성에 기억 */
+function folder_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(FOLDER_PROP);
+  if (id) {
+    try {
+      var f = DriveApp.getFolderById(id);
+      if (!f.isTrashed()) return f;
+    } catch (err) {
+      // 지워졌으면 아래에서 다시 찾거나 만든다
+    }
+  }
+  var found = DriveApp.getFoldersByName(FOLDER_NAME);
+  while (found.hasNext()) {
+    var g = found.next();
+    if (!g.isTrashed()) {
+      props.setProperty(FOLDER_PROP, g.getId());
+      return g;
+    }
+  }
+  var made = DriveApp.createFolder(FOLDER_NAME);
+  props.setProperty(FOLDER_PROP, made.getId());
+  return made;
+}
+
+/**
+ * 편집기에서 한 번 실행 (README "드라이브 권한 승인"): 드라이브 권한 승인 창을 띄우고 자료실 폴더를 만들어 둔다.
+ * 웹 앱 요청으로는 불리지 않는다.
+ */
+function setupLibrary() {
+  var f = folder_();
+  Logger.log('자료실 폴더 준비됨: ' + f.getName() + ' (' + f.getUrl() + ')');
 }
 
 // ───────── 시트 ─────────

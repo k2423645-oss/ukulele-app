@@ -270,11 +270,11 @@ const OPS = {
   deleteCredit: (db: Database, id: string) => ({ db: ops.deleteCredit(db, id), result: undefined }),
   saveLog: (db: Database, id: string | null, input: ops.LogInput, now: string) => ({ db: ops.saveLog(db, id, input, now), result: undefined }),
   deleteLog: (db: Database, id: string) => ({ db: ops.deleteLog(db, id), result: undefined }),
-  saveSong: (db: Database, id: string | null, input: ops.SongInput, now: string) => {
-    const r = ops.saveSong(db, id, input, now)
+  saveMaterial: (db: Database, id: string | null, input: ops.MaterialInput, now: string) => {
+    const r = ops.saveMaterial(db, id, input, now)
     return { db: r.db, result: r.id }
   },
-  deleteSong: (db: Database, id: string) => ({ db: ops.deleteSong(db, id), result: undefined }),
+  deleteMaterial: (db: Database, id: string) => ({ db: ops.deleteMaterial(db, id), result: undefined }),
   updateSettings: (db: Database, patch: Partial<Settings>) => ({ db: ops.updateSettings(db, patch), result: undefined }),
 }
 type Ops = typeof OPS
@@ -565,10 +565,11 @@ function resetEngine(eng: Omit<Engine, 'pending' | 'checkedAt' | 'secrets'>) {
   setSaveState({ phase: 'idle', unsaved: false, message: undefined, version: saveState.version + 1 })
 }
 
-/** 변환기 결과 JSON 7개 → Database (v2 해시 비밀번호는 연락처 뒤 4자리로) */
+/** 변환기 결과 JSON 7개 → Database (v2 해시 비밀번호는 연락처 뒤 4자리로, 옛 songs.json 은 자료실로) */
 export function parseImport(files: ImportFiles): Database {
-  const need = ['students', 'groups', 'sessions', 'lessonLogs', 'credits', 'songs', 'settings'] as const
-  const missing = need.filter((k) => files[k] === undefined)
+  const need = ['students', 'groups', 'sessions', 'lessonLogs', 'credits', 'settings'] as const
+  const missing: string[] = need.filter((k) => files[k] === undefined)
+  if (files.materials === undefined && files.songs === undefined) missing.push('materials')
   if (missing.length) throw new OpError('IMPORT_MISSING', `가져올 파일이 빠졌어요: ${missing.map((m) => m + '.json').join(', ')}`)
   const raw = { ...files, settings: { schemaVersion: 1, ...(files.settings as object) } } as unknown as Database
   const db = migrate(raw)
@@ -780,8 +781,8 @@ export class GitHubAdapter implements DataAdapter {
   deleteCredit = (t: string, id: string) => enqueue(t, 'deleteCredit', id)
   saveLog = (t: string, id: string | null, input: ops.LogInput) => enqueue(t, 'saveLog', id, input, nowIso())
   deleteLog = (t: string, id: string) => enqueue(t, 'deleteLog', id)
-  saveSong = (t: string, id: string | null, input: ops.SongInput) => enqueue(t, 'saveSong', id, input, nowIso())
-  deleteSong = (t: string, id: string) => enqueue(t, 'deleteSong', id)
+  saveMaterial = (t: string, id: string | null, input: ops.MaterialInput) => enqueue(t, 'saveMaterial', id, input, nowIso())
+  deleteMaterial = (t: string, id: string) => enqueue(t, 'deleteMaterial', id)
   updateSettings = (t: string, patch: Partial<Settings>) => enqueue(t, 'updateSettings', patch)
 
   async getRequestsKey(t: string) {

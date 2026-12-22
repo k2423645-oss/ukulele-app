@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from '../data'
 import type { AuthSession } from '../data/adapter'
@@ -33,6 +34,7 @@ function clearToken() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' })
+  const qc = useQueryClient()
 
   useEffect(() => {
     const token = readStoredToken()
@@ -68,7 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearMine(localStorage)
     clearMine(sessionStorage)
     setState({ status: 'guest' })
-  }, [])
+    // 불러 둔 화면 데이터도 비운다 — 같은 기기에서 바로 다시 로그인해도 옛 데이터(최대 30초 캐시)가 보이지 않게
+    qc.removeQueries()
+  }, [qc])
 
   return <Ctx.Provider value={{ state, login, logout }}>{children}</Ctx.Provider>
 }
