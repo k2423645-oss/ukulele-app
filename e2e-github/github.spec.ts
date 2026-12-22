@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { GH } from '../playwright.github.config'
+import { typeHangul } from '../e2e/ime'
 
 // GitHub 전용 모드 (SPEC 2·3·7장): 가져오기 → 관리자 저장 → 학생 로그인, 공개 저장소 평문 검사
 const SEED = resolve('seed')
@@ -333,6 +334,8 @@ test('신청곡(구글 시트): 학생 신청 → 관리자 키 저장(admin.enc
   await expect(page.getByText('아직 신청한 곡이 없어요.')).toBeVisible()
   const before = (await fake<string[]>(page, '/__test/requests')).length
   await page.getByLabel('곡', { exact: true }).fill('소문의 낙원')
+  // 한글 조합 입력 중 포커스 유지 (자료실 제목 버그와 같은 문제 재발 방지)
+  await typeHangul(page, page.getByLabel('아티스트 (선택)'), '악뮤')
   await page.getByLabel('아티스트 (선택)').fill('AKMU')
   await page.getByLabel('참고링크 (선택)').fill('http://youtu.be/abc')
   await page.getByRole('button', { name: '신청하기' }).click()
@@ -405,6 +408,7 @@ test('신청곡(구글 시트): 학생 신청 → 관리자 키 저장(admin.enc
   await page.getByRole('button', { name: '소문의 낙원 관리 (김하은)' }).click()
   const sheet = page.getByRole('dialog', { name: '신청곡 관리' })
   await sheet.getByRole('radio', { name: '연습 중' }).click()
+  await typeHangul(page, sheet.getByLabel('선생님 한마디'), '악뮤')
   await sheet.getByLabel('선생님 한마디').fill('좋은 곡이에요!\n다음 주에 같이 쳐 봐요')
   await page.screenshot({ path: 'test-results/screens/requests-3-admin-sheet.png' })
   await sheet.getByRole('button', { name: '저장' }).click()
@@ -619,6 +623,8 @@ test('자료실 PDF(구글 드라이브): 10MB·PDF 검사는 올리기 전에 �
   await expect(sheet.getByLabel('올린 PDF')).toContainText('소문의 낙원 악보.pdf')
   await expect(sheet.getByLabel('올린 PDF')).toContainText('300KB')
   await expect(sheet.getByLabel('제목')).toHaveValue('소문의 낙원 악보') // 제목이 비어 있으면 파일 이름으로
+  await expect(sheet.getByText('구글 드라이브 자료실 폴더에 저장되고, 링크가 있는 사람은 누구나 볼 수 있어요.')).toBeVisible()
+  await expect(sheet.getByText('KIMSISO 자료실')).toHaveCount(0) // 폴더 이름은 바뀔 수 있어서 화면에 안 씀
   let d = await drive()
   expect(d.folders.map((f) => f.name)).toEqual(['KIMSISO 자료실'])
   expect(d.files).toEqual([expect.objectContaining({ name: '소문의 낙원 악보.pdf', size: 300 * 1024, parentName: 'KIMSISO 자료실', sharing: 'ANYONE_WITH_LINK:VIEW', trashed: false })])

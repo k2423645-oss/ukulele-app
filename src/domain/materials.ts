@@ -1,13 +1,11 @@
 // 자료실 (SPEC 4.6·5.2·5.3·7.6) — 목록은 admin.enc, PDF 는 선생님 구글 드라이브(Apps Script)
 import type { Audience, LegacySong, Material, MaterialCategory } from './types'
 
-export const MATERIAL_CATEGORIES: readonly MaterialCategory[] = ['sheet', 'chord', 'practice', 'etc']
+export const MATERIAL_CATEGORIES: readonly MaterialCategory[] = ['sheet', 'etc']
 
 export const CATEGORY_LABEL: Record<MaterialCategory, string> = {
   sheet: '악보',
-  chord: '코드표',
-  practice: '연습자료',
-  etc: '기타',
+  etc: '기타자료',
 }
 
 /** PDF 1개 최대 크기 — Code.gs MAX_FILE_BYTES 와 같게 */
@@ -113,3 +111,6 @@ export function songToMaterial(s: LegacySong): Material {
     ...(s.updatedAt ? { updatedAt: s.updatedAt } : {}),
   }
 }
+
+/** 저장된 분류 맞추기 (v6): 악보가 아니면 전부 기타자료 — 예전 chord(코드표)·practice(연습자료)·etc(기타), 모르는 값 */
+export const normalizeCategory = (c: unknown): MaterialCategory => (c === 'sheet' ? 'sheet' : 'etc')

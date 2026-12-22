@@ -17,15 +17,15 @@ const m = (over: Partial<Material>): Material => ({
 describe('filterMaterials — 분류 필터·검색, 최신순', () => {
   const list = [
     m({ id: 'mat_001', title: '소문의 낙원', category: 'sheet', date: '2026-12-01' }),
-    m({ id: 'mat_002', title: 'C·G·Am·F', category: 'chord', date: '2026-12-08', description: '기본 4코드' }),
-    m({ id: 'mat_003', title: '스트로크', category: 'practice', date: '2026-12-05', file: { id: 'f', url: 'https://drive.google.com/file/d/f/view', name: 'Strum Patterns.pdf', size: 1 } }),
+    m({ id: 'mat_002', title: 'C·G·Am·F', category: 'etc', date: '2026-12-08', description: '기본 4코드' }),
+    m({ id: 'mat_003', title: '스트로크', category: 'etc', date: '2026-12-05', file: { id: 'f', url: 'https://drive.google.com/file/d/f/view', name: 'Strum Patterns.pdf', size: 1 } }),
   ]
   it('전체는 등록일 최신순', () => {
     expect(filterMaterials(list, 'all', '').map((x) => x.id)).toEqual(['mat_002', 'mat_003', 'mat_001'])
   })
   it('분류', () => {
-    expect(filterMaterials(list, 'chord', '').map((x) => x.id)).toEqual(['mat_002'])
-    expect(filterMaterials(list, 'etc', '')).toEqual([])
+    expect(filterMaterials(list, 'sheet', '').map((x) => x.id)).toEqual(['mat_001'])
+    expect(filterMaterials(list, 'etc', '').map((x) => x.id)).toEqual(['mat_002', 'mat_003'])
   })
   it('검색: 제목·설명·파일 이름, 띄어쓰기·대소문자 무시', () => {
     expect(filterMaterials(list, 'all', '소문의낙원').map((x) => x.id)).toEqual(['mat_001'])
@@ -100,5 +100,13 @@ describe('songToMaterial — 숨겨 둔 레슨곡 → 자료실', () => {
     const r = songToMaterial({ ...song, sheets: [{ name: '옛 링크', url: 'http://old.com/a' }], videoUrl: '' })
     expect(r.link).toBe('')
     expect(r.description).toContain('옛 링크: http://old.com/a')
+  })
+})
+
+describe('분류 2개 (v6)', () => {
+  it('악보·기타자료만, 옛 분류는 기타자료로', async () => {
+    const { MATERIAL_CATEGORIES, CATEGORY_LABEL, normalizeCategory } = await import('./materials')
+    expect(MATERIAL_CATEGORIES.map((c) => CATEGORY_LABEL[c])).toEqual(['악보', '기타자료'])
+    expect(['sheet', 'chord', 'practice', 'etc', undefined, 'x'].map(normalizeCategory)).toEqual(['sheet', 'etc', 'etc', 'etc', 'etc', 'etc'])
   })
 })

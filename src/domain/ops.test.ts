@@ -255,8 +255,9 @@ describe('자료실 · 설정', () => {
     expect(id).toMatch(/^mat_\d{3}$/)
     expect(db.materials.find((m) => m.id === id)).toMatchObject({ title: '코드표', description: '설명', link: 'https://a.com/x', createdAt: NOW })
     const file = { id: 'drv1', url: 'https://drive.google.com/file/d/drv1/view', name: 'a.pdf', size: 10 }
-    const edited = saveMaterial(db, id, mat({ title: '코드표', category: 'chord', file }), NOW).db
-    expect(edited.materials.find((m) => m.id === id)).toMatchObject({ category: 'chord', file })
+    const edited = saveMaterial(db, id, mat({ title: '코드표', category: 'etc', file }), NOW).db
+    expect(() => saveMaterial(db, id, mat({ category: 'chord' as never }), NOW)).toThrow('분류를 골라 주세요.')
+    expect(edited.materials.find((m) => m.id === id)).toMatchObject({ category: 'etc', file })
     expect(deleteMaterial(edited, id).materials.some((m) => m.id === id)).toBe(false)
   })
   it('제목 필수, 링크는 https:// 만, 분류·날짜 검사', () => {

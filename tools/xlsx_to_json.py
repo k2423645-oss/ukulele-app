@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 5)
+"""초기 DB 변환기: 엑셀 템플릿(학생/단체반/수업일정/수업기록/레슨곡) → out/*.json (schemaVersion 6)
 레슨곡 시트는 옛 형식 그대로 songs.json 으로 쓰고, 앱이 가져올 때 자료실(악보)로 옮긴다 (SPEC 4.6).
 
 사용법:
@@ -373,7 +373,7 @@ def main():
             "no_show": True,
             "makeup_done": True,
         },
-        "schemaVersion": 5,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안) · 4: lessonLogs.label·excludeFromCount·noDeduct · 5: 자료실(materials)
+        "schemaVersion": 6,  # 2: groups.status · 3: students.pin 원문(암호화 파일 안) · 4: lessonLogs.label·excludeFromCount·noDeduct · 5: 자료실(materials) · 6: 자료실 분류 2개
     }
 
     # ---------- 결과 ----------

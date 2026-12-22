@@ -218,7 +218,7 @@ export function MaterialFormSheet({ d, material, onClose }: { d: AdminDerived; m
                     }}
                   />
                 </label>
-                <p className="mt-1.5 text-xs leading-relaxed text-sub">선생님 구글 드라이브 "KIMSISO 자료실" 폴더에 저장되고, 링크가 있는 사람은 누구나 볼 수 있어요.</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-sub">구글 드라이브 자료실 폴더에 저장되고, 링크가 있는 사람은 누구나 볼 수 있어요.</p>
               </>
             ) : (
               <p className="mt-2 rounded-xl bg-bg px-3 py-2.5 text-sm">

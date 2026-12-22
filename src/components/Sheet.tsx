@@ -48,11 +48,18 @@ export function Sheet({
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
   const vvBox = useVisualViewportBox(open)
+  // onClose 는 부모가 렌더할 때마다 새 함수일 수 있다(인라인 화살표·폼 안의 close).
+  // 효과 의존성에 넣으면 글자 하나 칠 때마다 효과가 다시 돌아 패널로 포커스를 옮겨서
+  // 입력칸 포커스가 풀리고 한글 조합이 "ㅇ ㅏ ㄱ"처럼 끊긴다 → ref 로 최신 값만 읽고, 열릴 때 한 번만 실행.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     panel.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.isComposing && onCloseRef.current()
     document.addEventListener('keydown', onKey)
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -61,7 +68,7 @@ export function Sheet({
       document.body.style.overflow = overflow
       prev?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" style={vvBox} data-testid="sheet-frame">

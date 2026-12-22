@@ -103,7 +103,8 @@ export interface Audience {
   groupIds: string[]
 }
 
-export type MaterialCategory = 'sheet' | 'chord' | 'practice' | 'etc'
+/** 악보 | 기타자료 (schemaVersion 6 — 예전 코드표·연습자료·기타는 기타자료로) */
+export type MaterialCategory = 'sheet' | 'etc'
 
 /** 자료실 PDF — 구글 드라이브(Apps Script)에 저장, 링크가 있는 모든 사용자 보기 (SPEC 4.6·7.6) */
 export interface MaterialFile {

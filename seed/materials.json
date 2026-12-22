@@ -36,7 +36,7 @@
   {
     "id": "mat_003",
     "title": "작은 별",
-    "category": "practice",
+    "category": "etc",
     "description": "아티스트: 동요\n합주반 기본곡이에요. 다운 스트로크만으로 연습해 보세요.",
     "file": null,
     "link": "https://drive.google.com/file/d/example3/view",
@@ -70,7 +70,7 @@
   {
     "id": "mat_005",
     "title": "C·G·Am·F 코드표",
-    "category": "chord",
+    "category": "etc",
     "description": "기본 4코드 운지표예요. 인쇄해서 보면 편해요.",
     "file": {
       "id": "fakeDriveFile0001",
@@ -90,7 +90,7 @@
   {
     "id": "mat_006",
     "title": "스트로크 패턴 모음",
-    "category": "practice",
+    "category": "etc",
     "description": "다운·업 기본 패턴 5가지",
     "file": {
       "id": "fakeDriveFile0002",

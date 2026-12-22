@@ -89,7 +89,7 @@ describe('v4 → v5: 숨겨 둔 레슨곡 → 자료실', () => {
       },
     ]
     const m = migrate(v4)!
-    expect(m.settings.schemaVersion).toBe(5)
+    expect(m.settings.schemaVersion).toBe(SCHEMA_VERSION)
     expect('songs' in m).toBe(false)
     expect(m.materials).toEqual([
       expect.objectContaining({ id: 'mat_001', title: '소문의 낙원', category: 'sheet', link: 'https://drive.google.com/file/d/abc/view', file: null, date: '2026-12-14', audience: { type: 'selected', studentIds: ['s_001'], groupIds: [] } }),
@@ -103,5 +103,23 @@ describe('v4 → v5: 숨겨 둔 레슨곡 → 자료실', () => {
     const m = migrate(db)!
     expect(m.materials).toHaveLength(before + 1)
     expect('songs' in m).toBe(false)
+  })
+})
+
+describe('v5 → v6: 자료실 분류 악보·기타자료 2개', () => {
+  it('코드표·연습자료·기타 → 기타자료, 악보는 그대로, 다른 칸은 그대로', () => {
+    const v5 = seedDatabase()
+    v5.settings.schemaVersion = 5
+    const base = v5.materials[0]
+    v5.materials = (['sheet', 'chord', 'practice', 'etc'] as const).map((c, i) => ({ ...base, id: `mat_10${i}`, title: `자료 ${i}`, category: c as never }))
+    const m = migrate(v5)!
+    expect(m.settings.schemaVersion).toBe(6)
+    expect(m.materials.map((x) => x.category)).toEqual(['sheet', 'etc', 'etc', 'etc'])
+    expect(m.materials[1]).toEqual({ ...v5.materials[1], category: 'etc' })
+  })
+  it('현재 버전이어도 옛 분류가 섞인 materials.json 을 가져오면 기타자료로', () => {
+    const db = seedDatabase()
+    db.materials[0] = { ...db.materials[0], category: 'chord' as never }
+    expect(migrate(db)!.materials[0].category).toBe('etc')
   })
 })

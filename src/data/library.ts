@@ -1,4 +1,4 @@
-// 자료실 PDF (SPEC 7.6) — 신청곡과 같은 Apps Script 웹 앱으로 선생님 구글 드라이브 "KIMSISO 자료실" 폴더에 저장.
+// 자료실 PDF (SPEC 7.6) — 신청곡과 같은 Apps Script 웹 앱으로 관리자 구글 드라이브 자료실 폴더(스크립트 속성 LIBRARY_FOLDER_ID)에 저장.
 // GitHub(공개 데이터 저장소)에는 올리지 않는다. 자료 목록(제목·링크·파일 id)만 admin.enc 와 학생 파일에.
 //
 // 진행 표시: 브라우저의 업로드 바이트 진행률(xhr.upload.onprogress)을 쓰면 CORS 사전 요청(OPTIONS)이 생기는데

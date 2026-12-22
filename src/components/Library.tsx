@@ -36,9 +36,7 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (v: st
 /** 분류 색 — 글자만 살짝 구분 */
 const CATEGORY_TONE: Record<MaterialCategory, string> = {
   sheet: 'bg-primary-soft text-primary',
-  chord: 'bg-[#E8F3FF] text-scheduled',
-  practice: 'bg-[#E8F8EE] text-done',
-  etc: 'bg-bg text-sub',
+  etc: 'bg-[#E8F3FF] text-scheduled',
 }
 
 export function CategoryTag({ category }: { category: MaterialCategory }) {

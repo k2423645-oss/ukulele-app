@@ -92,8 +92,8 @@ export default function AdminSettings() {
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div>
       <SectionTitle>기본</SectionTitle>
-      {/* key: 초기화·다른 기기 변경 후 폼 값을 새로 맞춤 */}
-      <GeneralForm key={JSON.stringify(db.settings)} db={db} />
+      {/* key: 초기화·다른 기기 변경 후 폼 값을 새로 맞춤. 이 폼의 값만 보고 정해서, 차감 규칙 토글 등으로는 입력 중인 칸이 초기화되지 않게 */}
+      <GeneralForm key={[db.settings.appName, db.settings.defaultDurationMin, db.settings.lowRemainingThreshold].join('|')} db={db} />
 
       <SectionTitle>회차 차감 규칙</SectionTitle>
       <Card>
