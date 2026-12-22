@@ -54,7 +54,10 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
     await expect(page.getByRole('button', { name: new RegExp(`^12월 ${d}일.*수업 1건`) })).toBeVisible()
   }
   await expect(page.getByRole('button', { name: '12월 9일, 오늘' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('이 날은 수업이 없어요.')).toBeVisible()
+  // 빈 날(오늘 12/9)은 아무것도 안 보임 — 날짜 제목·"수업이 없어요" 칸 없음
+  await expect(page.getByText('이 날은 수업이 없어요.')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /12월 9일/ })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '선택한 날 수업' })).toHaveCount(0)
   const upcoming = page.getByRole('list', { name: '다가오는 수업' }).getByRole('listitem')
   await expect(upcoming).toHaveCount(3)
   await expect(upcoming.nth(0)).toContainText('12월 10일 (목)')
@@ -62,10 +65,19 @@ test('김하은 (수강중, 기록·충전 있음)', async ({ page }) => {
   await page.getByRole('button', { name: /^12월 5일/ }).click()
   await expect(page.getByRole('list', { name: '선택한 날 수업' })).toContainText('토요 합주반')
   await expect(page.getByRole('list', { name: '선택한 날 수업' })).toContainText('수업 완료')
+  await expect(page.getByRole('list', { name: '선택한 날 수업' }).getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: /12월 5일/ })).toHaveCount(0)
   await page.getByRole('button', { name: /^12월 1일/ }).click()
   await expect(page.getByRole('list', { name: '선택한 날 수업' })).toContainText('당일 취소')
+  await expect(page.getByRole('list', { name: '선택한 날 수업' })).not.toContainText('토요 합주반')
+  await expect(page.getByRole('list', { name: '다가오는 수업' }).getByRole('listitem')).toHaveCount(3) // 그대로
   await noHorizontalScroll(page)
   await shot(page, 'kim-2-schedule')
+  // 다시 빈 날을 누르면 카드가 사라짐
+  await page.getByRole('button', { name: /^12월 2일/ }).click()
+  await expect(page.getByRole('list', { name: '선택한 날 수업' })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '다가오는 수업' }).getByRole('listitem')).toHaveCount(3)
+  await shot(page, 'kim-2b-schedule-empty-day')
   await page.getByRole('button', { name: '다음 달' }).click()
   await expect(page.getByRole('heading', { name: '2027년 1월' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^1월 2일.*수업 1건/ })).toBeVisible()

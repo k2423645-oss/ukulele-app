@@ -4,7 +4,7 @@ import { MonthCalendar } from '../../components/MonthCalendar'
 import { SessionCard } from '../../components/SessionCard'
 import { EmptyState, ErrorState, SectionTitle, SkeletonCards } from '../../components/ui'
 import { useStudentBootstrap } from '../../data/hooks'
-import { formatKoreanDate, todaySeoul, ymOf } from '../../domain/date'
+import { todaySeoul, ymOf } from '../../domain/date'
 import { useStudentDerived } from './useStudentData'
 
 export default function StudentSchedule() {
@@ -38,15 +38,13 @@ export default function StudentSchedule() {
         />
       </Card>
 
-      <SectionTitle>{formatKoreanDate(selected)}</SectionTitle>
-      {ofDay.length ? (
-        <ul className="space-y-2" aria-label="선택한 날 수업">
+      {/* 수업이 있는 날(점 있는 날)을 눌렀을 때만 그날 수업 카드. 빈 날은 아무것도 안 보임 (날짜 제목도 없음) */}
+      {ofDay.length > 0 && (
+        <ul className="mt-3 space-y-2" aria-label="선택한 날 수업">
           {ofDay.map((s) => (
             <SessionCard key={s.id} session={s} groups={q.data.groups} myLog={d.logBySession.get(s.id)} />
           ))}
         </ul>
-      ) : (
-        <Card className="text-sm text-sub">이 날은 수업이 없어요.</Card>
       )}
 
       <SectionTitle>다가오는 수업</SectionTitle>

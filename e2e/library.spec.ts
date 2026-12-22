@@ -45,6 +45,10 @@ test('학생: 자료실 탭 — 공개 대상만, 분류 필터·검색, 누르�
   await expect(rainbow.getByRole('link', { name: '오버 더 레인보우 링크 열기' })).toHaveAttribute('href', 'https://drive.google.com/file/d/example1/view')
   await noHorizontalScroll(page)
   await shot(page, 'library-1-student')
+  // 빨간 강조 문구 (학생 화면만)
+  const notice = page.getByText('무단 배포 및 복제는 삼가 부탁드립니다.')
+  await expect(notice).toBeVisible()
+  expect(await notice.evaluate((el) => getComputedStyle(el).color)).toMatch(/^rgb\(2\d\d, \d{1,2}, \d{1,2}\)$/)
 
   // 새 탭으로 열림
   const [popup] = await Promise.all([page.waitForEvent('popup'), strum.getByRole('link', { name: '스트로크 패턴 모음 PDF 열기' }).click()])
@@ -68,12 +72,14 @@ test('학생: 자료실 탭 — 공개 대상만, 분류 필터·검색, 누르�
   await expect(items(page)).toHaveText([/C·G·Am·F 코드표/])
   await page.getByLabel('자료 검색').fill('없는 자료')
   await expect(page.getByText('조건에 맞는 자료가 없어요.')).toBeVisible()
+  await expect(page.getByText('무단 배포 및 복제는 삼가 부탁드립니다.')).toBeVisible() // 목록이 비어도
 })
 
 test('관리자: 자료 추가(링크·공개 대상) → 수정 → 학생 화면 반영 → 삭제, https 검사, 목업은 PDF 올리기 안내', async ({ page }) => {
   await admin(page)
   await tab(page, '자료실')
   await expect(items(page)).toHaveCount(7)
+  await expect(page.getByText('무단 배포 및 복제는 삼가 부탁드립니다.')).toHaveCount(0) // 관리자 화면은 그대로
   await expect(items(page).filter({ hasText: '공연 안내' })).toContainText('토요 합주반')
   await page.getByRole('button', { name: '자료 추가' }).click()
   const sheet = page.getByRole('dialog', { name: '자료 추가' })

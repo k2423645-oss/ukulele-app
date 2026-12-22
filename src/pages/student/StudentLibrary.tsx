@@ -68,6 +68,8 @@ export default function StudentLibrary() {
         )}
       </div>
       {list.some((m) => m.file) && <p className="mt-3 px-1 text-xs leading-relaxed text-sub">PDF 는 새 창(구글 드라이브)에서 열려요. 내려받기는 열린 화면에서 할 수 있어요.</p>}
+      {/* 선생님 요청: 목록이 비어 있어도 항상 */}
+      <p className="mt-2 px-1 text-xs font-semibold leading-relaxed text-primary">무단 배포 및 복제는 삼가 부탁드립니다.</p>
     </div>
   )
 }
