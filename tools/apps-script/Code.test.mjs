@@ -169,9 +169,15 @@ describe('Code.gs 자료실 (구글 드라이브, SPEC 7.6)', () => {
     return b.toString('base64')
   }
   const up = (gs, over = {}) => gs.post({ action: 'upload', adminKey: KEY, name: '소문의 낙원 악보.pdf', data: pdf(), ...over })
+  /** 편집기에서 setupLibrary 까지 실행한 상태 */
+  const ready = (opts = {}) => {
+    const gs = loadCodeGs({ adminKey: KEY, ...opts })
+    gs.run('setupLibrary')
+    return gs
+  }
 
-  it('관리자 키가 맞을 때만, 폴더가 없으면 만들고 PDF 저장 → 링크가 있는 모든 사용자 보기로 공유', () => {
-    const gs = loadCodeGs({ adminKey: KEY })
+  it('관리자 키가 맞을 때만, 자료실 폴더(ID)에 PDF 저장 → 링크가 있는 모든 사용자 보기로 공유', () => {
+    const gs = ready()
     expect(up(gs, { adminKey: 'x'.repeat(32) })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
     expect(up(gs, { adminKey: undefined })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
     expect(gs.drive().files).toHaveLength(0)
@@ -195,7 +201,7 @@ describe('Code.gs 자료실 (구글 드라이브, SPEC 7.6)', () => {
   })
 
   it('PDF 만 (이름·파일 머리 모두), 10MB 제한, 빈 파일·잘못된 base64 거부', () => {
-    const gs = loadCodeGs({ adminKey: KEY })
+    const gs = ready()
     expect(up(gs, { name: '악보.png' })).toMatchObject({ ok: false, code: 'NOT_PDF', error: 'PDF 파일만 올릴 수 있어요.' })
     expect(up(gs, { data: Buffer.from('PNG 그림이에요').toString('base64') })).toMatchObject({ ok: false, code: 'NOT_PDF' })
     expect(up(gs, { data: '' })).toMatchObject({ ok: false, code: 'REQUIRED' })
@@ -206,7 +212,7 @@ describe('Code.gs 자료실 (구글 드라이브, SPEC 7.6)', () => {
   })
 
   it('파일 이름의 / \\ 등은 _ 로, 너무 길면 줄임 (.pdf 유지)', () => {
-    const gs = loadCodeGs({ adminKey: KEY })
+    const gs = ready()
     expect(up(gs, { name: 'a/b\\c:d.pdf' }).data.name).toBe('a_b_c_d.pdf')
     const long = up(gs, { name: '가'.repeat(150) + '.pdf' }).data.name
     expect(long).toHaveLength(100)
@@ -214,7 +220,7 @@ describe('Code.gs 자료실 (구글 드라이브, SPEC 7.6)', () => {
   })
 
   it('삭제: 자료실 폴더 안 파일만 휴지통으로, 폴더 밖·없는 파일은 거부', () => {
-    const gs = loadCodeGs({ adminKey: KEY })
+    const gs = ready()
     const id = up(gs).data.id
     expect(gs.post({ action: 'deleteFile', adminKey: 'x'.repeat(32), id })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
     expect(gs.post({ action: 'deleteFile', adminKey: KEY, id })).toEqual({ ok: true, data: { id } })
@@ -226,19 +232,105 @@ describe('Code.gs 자료실 (구글 드라이브, SPEC 7.6)', () => {
     expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: '../x' })).toMatchObject({ ok: false, code: 'INVALID' })
   })
 
-  it('setupLibrary(편집기에서 실행)는 폴더만 준비, 업로드는 그 폴더에', () => {
-    const gs = loadCodeGs({ adminKey: KEY })
-    gs.run('setupLibrary')
-    expect(gs.drive().folders).toHaveLength(1)
-    expect(gs.drive().files).toHaveLength(0)
-    up(gs)
-    expect(gs.drive().folders).toHaveLength(1)
-  })
-
   it('드라이브 권한이 없으면 안내 (신청곡은 그대로 동작)', () => {
     const gs = loadCodeGs({ adminKey: KEY, driveFails: true })
-    expect(up(gs)).toMatchObject({ ok: false, code: 'SERVER', error: expect.stringContaining('드라이브 권한') })
+    gs.prop('LIBRARY_FOLDER_ID', 'd0001abc')
+    expect(up(gs)).toMatchObject({ ok: false, code: 'LIBRARY_MISSING', error: expect.stringContaining('드라이브 권한') })
     expect(add(gs).ok).toBe(true)
     expect(gs.post({ action: 'list', adminKey: KEY }).data).toHaveLength(1)
+  })
+
+  describe('자료실 폴더는 ID(LIBRARY_FOLDER_ID)로만', () => {
+    const FOLDER = 'LIBRARY_FOLDER_ID'
+
+    it('setupLibrary 를 안 했으면 업로드·삭제 거부, 폴더를 만들지 않음', () => {
+      const gs = loadCodeGs({ adminKey: KEY })
+      expect(up(gs)).toMatchObject({ ok: false, code: 'LIBRARY_NOT_READY', error: expect.stringContaining('setupLibrary') })
+      expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: gs.addOutsideFile('a.pdf') })).toMatchObject({ ok: false, code: 'LIBRARY_NOT_READY' })
+      expect(gs.drive().folders).toEqual([])
+    })
+
+    it('setupLibrary: 처음엔 폴더를 만들어 ID 저장, 다시 실행하면 새로 만들지 않고 그대로', () => {
+      const gs = loadCodeGs({ adminKey: KEY })
+      const id = gs.run('setupLibrary')
+      expect(gs.prop(FOLDER)).toBe(id)
+      expect(gs.logs().at(-1)).toContain('새 폴더를 만들어 연결했어요')
+      expect(gs.run('setupLibrary')).toBe(id)
+      expect(gs.run('setupLibrary')).toBe(id)
+      expect(gs.drive().folders).toHaveLength(1)
+      expect(gs.logs().at(-1)).toContain('이미 연결된 자료실 폴더를 그대로 써요')
+    })
+
+    it('속성이 없고 이미 "KIMSISO 자료실"(내 소유)이 있으면 그 폴더 ID 를 저장 (공유받은 남의 같은 이름 폴더는 무시)', () => {
+      const gs = loadCodeGs({ adminKey: KEY })
+      gs.addFolder('KIMSISO 자료실', { owner: 'someone@example.com' })
+      const mine = gs.addFolder('KIMSISO 자료실')
+      expect(gs.run('setupLibrary')).toBe(mine)
+      expect(gs.prop(FOLDER)).toBe(mine)
+      expect(gs.logs().at(-1)).toContain('있던 폴더를 연결했어요')
+      expect(gs.drive().folders).toHaveLength(2) // 새로 만들지 않음
+    })
+
+    it('같은 이름 내 폴더가 여러 개면 멈추고 ID 를 직접 넣게 안내 → 넣은 ID 를 그대로 씀', () => {
+      const gs = loadCodeGs({ adminKey: KEY })
+      const a = gs.addFolder('KIMSISO 자료실')
+      gs.addFolder('KIMSISO 자료실')
+      expect(() => gs.run('setupLibrary')).toThrow('폴더가 2개 있어요')
+      expect(gs.prop(FOLDER)).toBeNull()
+      gs.prop(FOLDER, a)
+      expect(gs.run('setupLibrary')).toBe(a)
+      expect(up(gs).ok).toBe(true)
+      expect(gs.drive().files[0].parent).toBe(a)
+    })
+
+    it('다른 폴더 안으로 옮기고 이름을 바꿔도 같은 폴더에 올리고 지움, setupLibrary 를 다시 해도 새로 만들지 않음', () => {
+      const gs = ready()
+      const id = gs.prop(FOLDER)
+      const first = up(gs).data.id
+      gs.moveFolder(id, '레슨 자료')
+      gs.renameFolder(id, '우쿨렐레 PDF')
+      expect(gs.run('setupLibrary')).toBe(id)
+      expect(gs.drive().folders).toHaveLength(1)
+      const second = up(gs, { name: '두 번째.pdf' }).data.id
+      expect(gs.drive().files.map((f) => f.parent)).toEqual([id, id])
+      expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: first }).ok).toBe(true)
+      expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: second }).ok).toBe(true)
+    })
+
+    it('삭제 안전장치도 ID 기준: 이름이 "KIMSISO 자료실"인 다른 폴더의 파일은 못 지움', () => {
+      const gs = ready()
+      gs.renameFolder(gs.prop(FOLDER), '이름 바꾼 자료실')
+      const lookalike = gs.addFolder('KIMSISO 자료실')
+      const other = gs.addOutsideFile('다른 폴더 파일.pdf', lookalike)
+      expect(gs.post({ action: 'deleteFile', adminKey: KEY, id: other })).toMatchObject({ ok: false, code: 'FORBIDDEN_FILE' })
+      expect(gs.drive().files.find((f) => f.id === other).trashed).toBe(false)
+    })
+
+    it('연결한 폴더가 휴지통에 있으면 새로 만들거나 다른 폴더로 바꾸지 않고 안내, 복원하면 다시 동작', () => {
+      const gs = ready()
+      const id = gs.prop(FOLDER)
+      gs.addFolder('KIMSISO 자료실') // 같은 이름 폴더가 있어도 쓰지 않음
+      gs.trashFolder(id)
+      expect(up(gs)).toMatchObject({ ok: false, code: 'LIBRARY_TRASHED', error: '자료실 폴더가 드라이브 휴지통에 있어요. 휴지통에서 복원해 주세요.' })
+      expect(() => gs.run('setupLibrary')).toThrow('휴지통에 있어요')
+      expect(gs.prop(FOLDER)).toBe(id)
+      expect(gs.drive().folders).toHaveLength(2)
+      gs.trashFolder(id, false)
+      expect(up(gs).ok).toBe(true)
+      expect(gs.drive().files[0].parent).toBe(id)
+    })
+
+    it('연결한 폴더가 완전히 지워졌으면 안내만, setupLibrary 도 멈춤 (속성을 지우면 다시 연결)', () => {
+      const gs = ready()
+      const id = gs.prop(FOLDER)
+      gs.deleteFolder(id)
+      expect(up(gs)).toMatchObject({ ok: false, code: 'LIBRARY_MISSING' })
+      expect(() => gs.run('setupLibrary')).toThrow('폴더를 열 수 없어요')
+      expect(gs.drive().folders).toEqual([])
+      gs.prop(FOLDER, null)
+      const again = gs.run('setupLibrary')
+      expect(again).not.toBe(id)
+      expect(up(gs).ok).toBe(true)
+    })
   })
 })

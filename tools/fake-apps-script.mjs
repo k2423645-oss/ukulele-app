@@ -7,7 +7,13 @@ import { loadCodeGs } from './apps-script/gas-shim.mjs'
 
 const PORT = Number(process.env.FAKE_REQUESTS_PORT ?? 8789)
 const ADMIN_KEY = process.env.FAKE_REQUESTS_ADMIN_KEY ?? 'fake-requests-admin-key-0123456789'
-let gs = loadCodeGs({ adminKey: ADMIN_KEY })
+/** Code.gs 새로 불러오기 + 편집기에서 setupLibrary 를 실행한 것처럼 (자료실 폴더 연결) */
+const fresh = (adminKey) => {
+  const g = loadCodeGs({ adminKey })
+  g.run('setupLibrary')
+  return g
+}
+let gs = fresh(ADMIN_KEY)
 let latency = 0
 let calls = []
 
@@ -25,7 +31,7 @@ createServer(async (req, res) => {
 
   if (p === '/__test/reset' && req.method === 'POST') {
     const body = text ? JSON.parse(text) : {}
-    gs = loadCodeGs({ adminKey: body.adminKey === undefined ? ADMIN_KEY : body.adminKey })
+    gs = fresh(body.adminKey === undefined ? ADMIN_KEY : body.adminKey)
     latency = 0
     calls = []
     return send(res, 200, { ok: true })

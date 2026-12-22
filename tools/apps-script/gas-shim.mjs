@@ -28,7 +28,9 @@ export function loadCodeGs(opts = {}) {
   let adminKey = opts.adminKey ?? null
   const props = new Map()
   // ── 가짜 드라이브 ──
-  const folders = new Map() // id → { id, name, trashed }
+  const ME = 'admin@example.com' // 스크립트를 실행하는 계정 (가짜)
+  const folders = new Map() // id → { id, name, trashed, owner, parentName }
+  const logs = []
   const files = new Map() // id → { id, name, mime, size, bytes, parent, trashed, sharing }
   let seq = 0
   const newId = (p) => `${p}${(++seq).toString().padStart(4, '0')}${randomUUID().replace(/-/g, '').slice(0, 16)}`
@@ -42,6 +44,7 @@ export function loadCodeGs(opts = {}) {
   const folderObj = (f) => ({
     getId: () => f.id,
     getName: () => f.name,
+    getOwner: () => ({ getEmail: () => f.owner }),
     getUrl: () => `https://drive.google.com/drive/folders/${f.id}`,
     isTrashed: () => f.trashed,
     createFile: (blob) => {
@@ -69,7 +72,7 @@ export function loadCodeGs(opts = {}) {
     getFoldersByName: (name) => (driveGuard(), iter([...folders.values()].filter((f) => f.name === name).map(folderObj))),
     createFolder: (name) => {
       driveGuard()
-      const f = { id: newId('d'), name, trashed: false }
+      const f = { id: newId('d'), name, trashed: false, owner: ME, parentName: null }
       folders.set(f.id, f)
       return folderObj(f)
     },
@@ -134,11 +137,13 @@ export function loadCodeGs(opts = {}) {
     },
     Math,
     DriveApp,
-    Logger: { log: () => {} },
+    Logger: { log: (m) => void logs.push(String(m)) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => ME }) },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => (k === 'ADMIN_KEY' ? adminKey : (props.get(k) ?? null)),
         setProperty: (k, v) => void props.set(k, String(v)),
+        deleteProperty: (k) => void props.delete(k),
       }),
     },
     CacheService: opts.cache === false ? undefined : { getScriptCache: () => scriptCache },
@@ -173,13 +178,32 @@ export function loadCodeGs(opts = {}) {
       files: [...files.values()].map(({ bytes: _b, ...f }) => ({ ...f, parentName: folders.get(f.parent)?.name ?? null })),
       folderProp: props.get('LIBRARY_FOLDER_ID') ?? null,
     }),
-    /** 자료실 폴더 밖 파일 (지우기 거부 확인용) */
-    addOutsideFile: (name) => {
-      const f = { id: newId('f'), name, mime: 'application/pdf', size: 1, bytes: [], parent: null, trashed: false, sharing: null }
+    /** 자료실 폴더 밖 파일 (지우기 거부 확인용). folderId 를 주면 그 폴더 안에 */
+    addOutsideFile: (name, folderId = null) => {
+      const f = { id: newId('f'), name, mime: 'application/pdf', size: 1, bytes: [], parent: folderId, trashed: false, sharing: null }
       files.set(f.id, f)
       return f.id
     },
-    /** 편집기에서 함수 실행하듯 */
+    /** 편집기에서 함수 실행하듯 (오류는 그대로 던짐) */
     run: (fn) => context[fn](),
+    /** 편집기 실행 로그 (Logger.log) */
+    logs: () => [...logs],
+    /** 스크립트 속성 직접 보기·바꾸기 (null 이면 지우기) */
+    prop: (k, v) => {
+      if (v === undefined) return props.get(k) ?? null
+      if (v === null) props.delete(k)
+      else props.set(k, String(v))
+    },
+    /** 드라이브에 폴더를 직접 만든 것처럼 (owner: 공유받은 남의 폴더 흉내) */
+    addFolder: (name, opts = {}) => {
+      const f = { id: newId('d'), name, trashed: false, owner: opts.owner ?? ME, parentName: null }
+      folders.set(f.id, f)
+      return f.id
+    },
+    /** 드라이브에서 폴더를 옮기기·이름 바꾸기·휴지통·완전 삭제한 것처럼 (ID 는 그대로) */
+    moveFolder: (id, parentName) => void (folders.get(id).parentName = parentName),
+    renameFolder: (id, name) => void (folders.get(id).name = name),
+    trashFolder: (id, v = true) => void (folders.get(id).trashed = v),
+    deleteFolder: (id) => void folders.delete(id),
   }
 }

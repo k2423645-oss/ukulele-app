@@ -517,10 +517,14 @@ ID는 접두사 + 일련번호/ULID (`s_001`, `ses_00012`, `log_...`). 날짜는
 - 같은 웹 앱(`VITE_REQUESTS_URL`)에 관리자 전용 action 두 개를 더했다. 신청곡 동작은 그대로.
   | action | 내용 |
   |---|---|
-  | `upload` { adminKey, name, data(base64) } | 관리자 키 확인 → 이름 `.pdf`·파일 머리 `%PDF-` 검사, 10MB(디코딩 전 base64 길이로 먼저) → 드라이브 **"KIMSISO 자료실"** 폴더(없으면 만들고 id 를 스크립트 속성 `LIBRARY_FOLDER_ID` 에 기억)에 저장 → **링크가 있는 모든 사용자 보기**로 공유 → `{ id, url, name, size }` |
+  | `upload` { adminKey, name, data(base64) } | 관리자 키 확인 → 이름 `.pdf`·파일 머리 `%PDF-` 검사, 10MB(디코딩 전 base64 길이로 먼저) → 자료실 폴더(스크립트 속성 `LIBRARY_FOLDER_ID` 의 **ID 로만** 찾음)에 저장 → **링크가 있는 모든 사용자 보기**로 공유 → `{ id, url, name, size }` |
   | `deleteFile` { adminKey, id } | 그 폴더 안 파일만 휴지통으로(`setTrashed`). 폴더 밖이면 `FORBIDDEN_FILE`, 없으면 `NOT_FOUND`(앱은 넘어감) |
 - 파일 이름의 `\ / : * ? " < > |` 는 `_` 로, 100자까지(`.pdf` 유지). 드라이브 오류(권한 미승인 등)는 `SERVER` + "드라이브 권한을 승인했는지 확인" 안내.
-- 편집기 전용 함수 `setupLibrary`: 드라이브 권한 승인 창을 띄우고 폴더를 만들어 둔다(README "드라이브 권한 다시 승인하기").
+- **자료실 폴더는 ID 로만 찾는다** (2026-12-22): 선생님이 폴더를 다른 폴더 안으로 옮기거나 이름을 바꿔도 ID 는 그대로라 계속 같은 폴더를 쓴다.
+  - `upload`·`deleteFile` 은 `LIBRARY_FOLDER_ID` 의 폴더만 쓴다. 이름으로 찾거나 새로 만들지 않는다. 속성이 없으면 `LIBRARY_NOT_READY`("setupLibrary 를 한 번 실행해 주세요"), 폴더를 열 수 없으면 `LIBRARY_MISSING`, 휴지통에 있으면 `LIBRARY_TRASHED`("휴지통에서 복원해 주세요") — 어느 경우에도 다른 폴더로 바꾸지 않는다.
+  - 편집기 전용 `setupLibrary`(여러 번 실행해도 됨, 드라이브 권한 승인 창도 띄움): 속성이 있으면 그 폴더를 그대로 쓰고 로그만 남긴다(열 수 없거나 휴지통이면 멈추고 안내). 속성이 없을 때만 "KIMSISO 자료실"을 이름으로 찾는다 — **내 소유·휴지통 제외** 폴더가 1개면 그 ID 저장, 여러 개면 멈추고 ID 를 직접 넣게 안내, 없으면 새로 만들어 저장.
+  - `deleteFile` 안전장치: 파일의 바로 위 폴더 ID 가 `LIBRARY_FOLDER_ID` 와 같을 때만 휴지통으로(이름이 같은 다른 폴더의 파일은 `FORBIDDEN_FILE`).
+  - 다른 폴더로 바꾸기: 스크립트 속성에 새 폴더 ID 를 넣거나 속성을 지우고 `setupLibrary` 실행(README "자료실 폴더 옮기기·이름 바꾸기·다시 연결하기").
 - 앱은 파일 정보(드라이브 id·주소·이름·크기)만 자료 항목에 저장한다(4.6). PDF 는 공개 GitHub 저장소·커밋에 들어가지 않는다(E2E 로 검사).
 - 진행 표시: 브라우저의 업로드 바이트 진행률(`xhr.upload.onprogress`)을 쓰면 CORS 사전 요청(OPTIONS)이 생겨 Apps Script 가 받지 못한다. 그래서 단계로 보여 준다 — 파일 읽기(%) → 드라이브에 올리는 중(경과 초).
 - 위험: 링크를 아는 사람은 로그인 없이 PDF 를 볼 수 있다(학생이 링크를 다른 사람에게 줄 수 있음). 공개되면 곤란한 자료는 올리지 않는다(README).

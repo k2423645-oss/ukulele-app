@@ -11,7 +11,7 @@
  *          { action: 'update', adminKey, id, status?, comment? } → 상태·선생님 한마디 수정
  *          { action: 'delete', adminKey, id }                 → 삭제
  *   자료실 (관리자만, SPEC 7.6)
- *          { action: 'upload', adminKey, name, data(base64) } → 드라이브 "KIMSISO 자료실" 폴더에 PDF 저장(10MB 까지),
+ *          { action: 'upload', adminKey, name, data(base64) } → 자료실 폴더(스크립트 속성 LIBRARY_FOLDER_ID)에 PDF 저장(10MB 까지),
  *                                                               "링크가 있는 모든 사용자 보기"로 공유 → { id, url, name, size }
  *          { action: 'deleteFile', adminKey, id }             → 자료실 폴더 안의 파일만 휴지통으로
  * 응답: { ok: true, data } 또는 { ok: false, code, error(한국어 안내) }
@@ -20,7 +20,8 @@
  *   신청·수정·삭제 때는 바로 캐시를 비워서 앱에는 항상 최신 목록이 보여요.
  *   시트를 직접 고친 내용은 최대 30초 뒤에 앱에 보여요.
  *
- * 드라이브 권한: 자료실 코드를 처음 넣었으면 편집기에서 setupLibrary 를 한 번 실행해 권한을 승인해요 (README).
+ * 드라이브 권한·자료실 폴더: 편집기에서 setupLibrary 를 한 번 실행해 권한을 승인하고 폴더를 연결해요 (README).
+ *   폴더는 ID(스크립트 속성 LIBRARY_FOLDER_ID)로만 찾아서, 다른 폴더 안으로 옮기거나 이름을 바꿔도 돼요.
  */
 
 var SHEET_NAME = '신청곡';
@@ -34,8 +35,8 @@ var MIN_ADMIN_KEY = 16;
 var TZ = 'Asia/Seoul';
 var CACHE_SECONDS = 30; // 목록 캐시 시간
 var CACHE_GEN = 'rows-gen'; // 캐시 세대: 쓰기 때마다 새 값 → 그 전에 읽던 목록은 다시 쓰이지 않음
-var FOLDER_NAME = 'KIMSISO 자료실';
-var FOLDER_PROP = 'LIBRARY_FOLDER_ID'; // 만든 폴더 id (스크립트 속성, 이름이 같은 다른 폴더와 헷갈리지 않게)
+var FOLDER_NAME = 'KIMSISO 자료실'; // setupLibrary 가 처음 찾거나 만들 때만 쓰는 이름
+var FOLDER_PROP = 'LIBRARY_FOLDER_ID'; // 자료실 폴더 ID (스크립트 속성). 업로드·삭제는 이 ID 로만 찾는다
 var MAX_FILE_BYTES = 10 * 1024 * 1024; // 10MB
 var MAX_FILE_NAME = 100;
 
@@ -177,7 +178,7 @@ function upload_(body) {
   return { id: file.getId(), url: 'https://drive.google.com/file/d/' + file.getId() + '/view', name: name, size: bytes.length };
 }
 
-/** 자료실 폴더 안의 파일만 휴지통으로 (관리자 키가 새도 다른 드라이브 파일은 못 지우게) */
+/** 자료실 폴더(LIBRARY_FOLDER_ID) 바로 안의 파일만 휴지통으로 (관리자 키가 새도 다른 드라이브 파일은 못 지우게) */
 function deleteFile_(body) {
   var id = text_(body.id, '파일 id', 200, true);
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw userError_('INVALID', '파일 id 가 맞지 않아요.');
@@ -187,10 +188,10 @@ function deleteFile_(body) {
   } catch (err) {
     throw userError_('NOT_FOUND', '드라이브에서 파일을 찾을 수 없어요. 이미 지워졌을 수 있어요.');
   }
-  var folderId = folder_().getId();
+  var folderId = folder_().getId(); // LIBRARY_FOLDER_ID 의 폴더 (이름이 아니라 ID 로 비교)
   var parents = file.getParents();
   var inFolder = false;
-  while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true;
+  while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true; // 바로 위 폴더가 자료실 폴더일 때만
   if (!inFolder) throw userError_('FORBIDDEN_FILE', '자료실 폴더에 있는 파일만 지울 수 있어요.');
   file.setTrashed(true);
   return { id: id };
@@ -204,38 +205,64 @@ function isPdf_(bytes) {
   return true;
 }
 
-/** "KIMSISO 자료실" 폴더 — 없으면 만들고 id 를 스크립트 속성에 기억 */
+/**
+ * 자료실 폴더 — 스크립트 속성 LIBRARY_FOLDER_ID 의 폴더 ID 로만 찾는다.
+ * 폴더를 다른 폴더 안으로 옮기거나 이름을 바꿔도 ID 는 그대로라 계속 같은 폴더를 쓴다.
+ * 이름으로 찾거나 새로 만들지 않는다 (그건 편집기에서 setupLibrary 를 실행할 때만).
+ */
 function folder_() {
-  var props = PropertiesService.getScriptProperties();
-  var id = props.getProperty(FOLDER_PROP);
-  if (id) {
-    try {
-      var f = DriveApp.getFolderById(id);
-      if (!f.isTrashed()) return f;
-    } catch (err) {
-      // 지워졌으면 아래에서 다시 찾거나 만든다
-    }
+  var id = PropertiesService.getScriptProperties().getProperty(FOLDER_PROP);
+  if (!id) throw userError_('LIBRARY_NOT_READY', '자료실 폴더가 아직 연결되지 않았어요. Apps Script 편집기에서 setupLibrary 를 한 번 실행해 주세요.');
+  var f;
+  try {
+    f = DriveApp.getFolderById(id);
+  } catch (err) {
+    throw userError_('LIBRARY_MISSING', '자료실 폴더를 열 수 없어요. 폴더가 완전히 지워졌거나 드라이브 권한이 없을 수 있어요. README "자료실 폴더 다시 연결하기"를 봐 주세요.');
   }
-  var found = DriveApp.getFoldersByName(FOLDER_NAME);
-  while (found.hasNext()) {
-    var g = found.next();
-    if (!g.isTrashed()) {
-      props.setProperty(FOLDER_PROP, g.getId());
-      return g;
-    }
-  }
-  var made = DriveApp.createFolder(FOLDER_NAME);
-  props.setProperty(FOLDER_PROP, made.getId());
-  return made;
+  if (f.isTrashed()) throw userError_('LIBRARY_TRASHED', '자료실 폴더가 드라이브 휴지통에 있어요. 휴지통에서 복원해 주세요.');
+  return f;
 }
 
 /**
- * 편집기에서 한 번 실행 (README "드라이브 권한 승인"): 드라이브 권한 승인 창을 띄우고 자료실 폴더를 만들어 둔다.
- * 웹 앱 요청으로는 불리지 않는다.
+ * 편집기에서 실행 (README "드라이브 권한 다시 승인하기"): 드라이브 권한 승인 창을 띄우고 자료실 폴더를 연결한다.
+ * 웹 앱 요청으로는 불리지 않는다. 여러 번 실행해도 된다.
+ * - LIBRARY_FOLDER_ID 가 있으면: 그 폴더를 그대로 쓴다 (이름·위치가 바뀌었어도). 새로 만들지 않는다.
+ *   열 수 없거나 휴지통에 있으면 멈추고 안내한다 (다른 폴더로 바꾸지 않음).
+ * - 없으면: 내 드라이브에서 "KIMSISO 자료실"(내 소유, 휴지통 제외)을 이름으로 찾아 하나면 그 ID 를 저장,
+ *   여러 개면 멈추고 ID 를 직접 넣게 안내, 하나도 없으면 새로 만들어 저장.
  */
 function setupLibrary() {
-  var f = folder_();
-  Logger.log('자료실 폴더 준비됨: ' + f.getName() + ' (' + f.getUrl() + ')');
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(FOLDER_PROP);
+  if (id) {
+    var f;
+    try {
+      f = DriveApp.getFolderById(id);
+    } catch (err) {
+      throw new Error('스크립트 속성 LIBRARY_FOLDER_ID(' + id + ')의 폴더를 열 수 없어요. 올바른 폴더 ID 로 바꾸거나, 속성을 지운 뒤 다시 실행해 주세요.');
+    }
+    if (f.isTrashed()) throw new Error('자료실 폴더 "' + f.getName() + '"가 휴지통에 있어요. 드라이브 휴지통에서 복원한 뒤 다시 실행해 주세요.');
+    Logger.log('이미 연결된 자료실 폴더를 그대로 써요: ' + f.getName() + ' (ID ' + f.getId() + ', ' + f.getUrl() + ')');
+    return f.getId();
+  }
+  var me = Session.getEffectiveUser().getEmail();
+  var found = [];
+  var it = DriveApp.getFoldersByName(FOLDER_NAME);
+  while (it.hasNext()) {
+    var g = it.next();
+    var owner = g.getOwner();
+    if (!g.isTrashed() && owner && owner.getEmail() === me) found.push(g); // 공유받은 남의 폴더는 제외
+  }
+  if (found.length > 1) {
+    throw new Error(
+      '"' + FOLDER_NAME + '" 폴더가 ' + found.length + '개 있어요. 쓸 폴더의 ID 를 스크립트 속성 LIBRARY_FOLDER_ID 에 직접 넣은 뒤 다시 실행해 주세요.\n' +
+        found.map(function (x) { return '- ' + x.getUrl(); }).join('\n')
+    );
+  }
+  var folder = found.length ? found[0] : DriveApp.createFolder(FOLDER_NAME);
+  props.setProperty(FOLDER_PROP, folder.getId());
+  Logger.log((found.length ? '있던 폴더를 연결했어요: ' : '새 폴더를 만들어 연결했어요: ') + folder.getName() + ' (ID ' + folder.getId() + ', ' + folder.getUrl() + ')');
+  return folder.getId();
 }
 
 // ───────── 시트 ─────────
